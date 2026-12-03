@@ -3810,7 +3810,8 @@ function AttestationModal({ day, onClose, onSubmit, showAuditTrail = false, audi
   day: { label: string; date: number };
   stepLabel?: string;
   // When given, the date picker lists these days with their status and switching loads that day.
-  days?: { label: string; date: number }[];
+  // group names the pay period a day belongs to when the list spans several.
+  days?: { label: string; date: number; group?: string }[];
   isAttested?: (date: number) => boolean;
   onChangeDay?: (day: { label: string; date: number }) => void;
   onClose: () => void;
@@ -3829,9 +3830,9 @@ function AttestationModal({ day, onClose, onSubmit, showAuditTrail = false, audi
 
   const dayDateStr = (d: { label: string; date: number }) => `${d.label} 2026/07/${d.date}`;
   const dateStr = dayDateStr(day);
-  const dayOptions = (days ?? [day]).map(d => ({
+  const dayOptions = (days ?? [day]).map((d: { label: string; date: number; group?: string }) => ({
     value: String(d.date),
-    label: isAttested ? `${dayDateStr(d)} · ${isAttested(d.date) ? "Attested" : "Needs attestation"}` : dayDateStr(d),
+    label: [dayDateStr(d), d.group, isAttested ? (isAttested(d.date) ? "Attested" : "Needs attestation") : null].filter(Boolean).join(" · "),
   }));
   const dayAttested = isAttested?.(day.date) ?? false;
   const canSubmit = !dayAttested && attestationCanSubmit(questions, answers, mealPenalty);
@@ -3876,8 +3877,14 @@ function AttestationModal({ day, onClose, onSubmit, showAuditTrail = false, audi
 
   const RadioRow = ({ label, selected, onSelect }: { label: string; selected: boolean; onSelect: () => void }) => (
     <button type="button" onClick={onSelect}
-      className="flex items-center gap-[10px] w-full px-[14px] py-[12px] text-left transition-colors"
-      style={{ background: selected ? "#e8f2fa" : "#f5f5f8", border: "none", cursor: "pointer", borderRadius: 0 }}>
+      className="flex items-center gap-[10px] w-full text-left transition-colors"
+      style={{
+        padding: "14px 16px",
+        background: selected ? "#e8f2fa" : "#f5f5f8",
+        border: `1px solid ${selected ? "#9cc5e6" : "#e0e1e9"}`,
+        borderRadius: 6,
+        cursor: "pointer",
+      }}>
       <div className="flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full"
         style={{ border: `2px solid ${selected ? "#0063a3" : "#cbced4"}`, background: "#ffffff" }}>
         {selected && <div className="h-[8px] w-[8px] rounded-full" style={{ background: "#0063a3" }} />}
@@ -3953,9 +3960,8 @@ function AttestationModal({ day, onClose, onSubmit, showAuditTrail = false, audi
             <p style={{ fontSize: 14, fontWeight: 700, color: "#252a2e", fontFamily: OS, ...OS_FVS, marginBottom: 10 }}>
               {q.question} <span style={{ color: "#ab1f26" }}>*</span>
             </p>
-            <div className="flex flex-col rounded-[6px] overflow-hidden" style={{ border: "1px solid #e0e1e9" }}>
+            <div className="flex flex-col gap-[8px]">
               <RadioRow label="Yes" selected={entry.answer === "yes"} onSelect={() => setAnswer(q.id, "yes")} />
-              <div style={{ height: 1, background: "#e0e1e9" }} />
               <RadioRow label="No" selected={entry.answer === "no"} onSelect={() => setAnswer(q.id, "no")} />
             </div>
             {showRestBreakJobPhase && (
@@ -4163,13 +4169,30 @@ function AttestationPanel({
 // ─── Clock In / Out Page ──────────────────────────────────────────────────────
 const CLOCK_MOCK_ENTRIES = [
   { date: "Tue, Jul 22", jobNum: "740-EC2", start: "7:02 AM", end: "3:45 PM", dept: "Main Orders", job: "003699 - AEP Carrollton Sub", phase: "5554 - Renewal - Asphalt", payRule: "5b", reg: 8, ot: 0.72, ot2: 0, qty: 0, travel: 1.00, perDiem: 0 },
-  { date: "Tue, Jul 22", jobNum: "740-EC2", start: "7:02 AM", end: "3:45 PM", dept: "Main Orders", job: "003699 - AEP Carrollton Sub", phase: "Break", payRule: "5b", reg: 0, ot: 0, ot2: 0, qty: 0, travel: 0, perDiem: 0 },
   { date: "Wed, Jul 23", jobNum: "740-EC2", start: "6:58 AM", end: "3:32 PM", dept: "Main Orders", job: "003699 - AEP Carrollton Sub", phase: "5554 - Renewal - Asphalt", payRule: "5b", reg: 8, ot: 0.57, ot2: 0, qty: 0, travel: 1.00, perDiem: 0 },
   { date: "Thu, Jul 24", jobNum: "740-EC2", start: "7:01 AM", end: "4:18 PM", dept: "Main Orders", job: "003699 - AEP Carrollton Sub", phase: "5554 - Renewal - Asphalt", payRule: "5b", reg: 8, ot: 1.28, ot2: 0, qty: 0, travel: 1.00, perDiem: 0 },
   { date: "Mon, Jul 28", jobNum: "740-EC2", start: "6:55 AM", end: "3:40 PM", dept: "Main Orders", job: "003699 - AEP Carrollton Sub", phase: "5554 - Renewal - Asphalt", payRule: "5b", reg: 8, ot: 0.75, ot2: 0, qty: 0, travel: 1.00, perDiem: 0 },
 ];
 
 type ClockTimesheetEntry = (typeof CLOCK_MOCK_ENTRIES)[number];
+
+// "7:02 AM" → minutes after midnight, for ordering a day's punches.
+const clockMinutes = (t: string) => {
+  const m = t.match(/(\d+):(\d+)\s*(AM|PM)/i);
+  if (!m) return 0;
+  return ((Number(m[1]) % 12) + (m[3].toUpperCase() === "PM" ? 12 : 0)) * 60 + Number(m[2]);
+};
+
+// Splits a shift around a paid rest break, so the day reads work → break → work
+// while the day's regular and OT hours stay the same.
+const withRestBreak = (work: ClockTimesheetEntry, breakStart = "11:00 AM", breakEnd = "11:15 AM"): ClockTimesheetEntry[] => {
+  const firstReg = Math.round(((clockMinutes(breakStart) - clockMinutes(work.start)) / 60) * 100) / 100;
+  return [
+    { ...work, end: breakStart, reg: firstReg, ot: 0 },
+    { ...work, start: breakStart, end: breakEnd, phase: "Break", reg: 0, ot: 0, travel: 0 },
+    { ...work, start: breakEnd, reg: work.reg - firstReg, travel: 0 },
+  ];
+};
 
 type TimesheetPunchPin = {
   site: JobSite;
@@ -4181,6 +4204,8 @@ type TimesheetPunchPin = {
 type TimesheetBreakMealRow = {
   start: string;
   end: string | null;
+  // Exact punch time; display times are per minute, so this keeps same-minute punches in order.
+  startedAt?: Date;
   startLoc?: TimesheetPunchPin;
   endLoc?: TimesheetPunchPin;
 };
@@ -4545,13 +4570,16 @@ function EntryTypeTile({ type }: { type: TimesheetEntryType }) {
   );
 }
 
+const CLOCK_MOCK_BREAK_DAYS = new Set(["Tue, Jul 22"]);
+
 const getMockTimesheetEntries = (): EnrichedTimesheetEntry[] =>
-  CLOCK_MOCK_ENTRIES.map((entry) => ({ ...entry, ...mockEntryLocations(entry) }));
+  CLOCK_MOCK_ENTRIES.flatMap((entry) => (CLOCK_MOCK_BREAK_DAYS.has(entry.date) ? withRestBreak(entry) : [entry]))
+    .map((entry) => ({ ...entry, ...mockEntryLocations(entry) }));
 
 const closedPeriodEntries = (days: { date: string; start: string; end: string; ot: number; withBreak?: boolean }[]): EnrichedTimesheetEntry[] =>
   days.flatMap(({ date, start, end, ot, withBreak }) => {
     const work: ClockTimesheetEntry = { ...CLOCK_MOCK_ENTRIES[0], date, start, end, ot };
-    return withBreak ? [work, { ...work, phase: "Break", reg: 0, ot: 0, travel: 0 }] : [work];
+    return withBreak ? withRestBreak(work) : [work];
   }).map((entry) => ({ ...entry, ...mockEntryLocations(entry) }));
 
 /*
@@ -4584,6 +4612,22 @@ const PAY_PERIODS: PayPeriod[] = [
   { id: "2026-07-01", label: "July 1 – July 7, 2026", current: false, entries: [] },
 ];
 
+/*
+  Every worked day needs a signed attestation, including days in closed pay
+  periods. Unsigned closed-period days are overdue and are surfaced from
+  whichever period the employee is looking at.
+*/
+type AttestDay = { label: string; date: number; periodId: string; periodShort: string; closed: boolean };
+const shortPeriodLabel = (label: string) => label.replace(/July /g, "Jul ").replace(", 2026", "");
+const PERIOD_ATTEST_DAYS: AttestDay[] = [...PAY_PERIODS].reverse().flatMap(p =>
+  [...new Set(p.entries.map(e => e.date))]
+    .map(date => ({ label: date.split(",")[0], date: Number(date.split(" ").pop()), periodId: p.id, periodShort: shortPeriodLabel(p.label), closed: !p.current }))
+    .sort((a, b) => a.date - b.date),
+);
+// Sample data: these closed-period days were never signed.
+const UNSIGNED_CLOSED_DATES = new Set([9, 15, 17]);
+const SEED_ATTESTED_DATES = PERIOD_ATTEST_DAYS.filter(d => d.closed && !UNSIGNED_CLOSED_DATES.has(d.date)).map(d => d.date);
+
 const WEEKLY_OT_THRESHOLD = 40;
 // Within this many regular hours of the weekly limit, the bar turns amber as a heads-up.
 const WEEKLY_OT_WARNING_HOURS = 4;
@@ -4594,10 +4638,12 @@ const WEEKLY_OT_WARNING_HOURS = 4;
 */
 type TimesheetRow = {
   id: string;
+  // Each day closes with a "total" row that sums its entries.
+  kind: "entry" | "total";
   dayStart: boolean;
   dayTitle: string;
   dayMeta: string;
-  attest?: { label: string; date: number };
+  attest?: AttestDay;
   closed: boolean;
   type: TimesheetEntryType;
   live: boolean;
@@ -4619,13 +4665,6 @@ type TimesheetRow = {
 };
 
 const TIMESHEET_ENTRY_MODAL_ID = "timesheet-entry-modal";
-
-// "7:02 AM" → minutes after midnight, for ordering today's punches.
-const clockMinutes = (t: string) => {
-  const m = t.match(/(\d+):(\d+)\s*(AM|PM)/i);
-  if (!m) return 0;
-  return ((Number(m[1]) % 12) + (m[3].toUpperCase() === "PM" ? 12 : 0)) * 60 + Number(m[2]);
-};
 
 // Table cells are plain DOM, so the React tiles are rendered once and reused as markup.
 const ENTRY_TYPE_TILE_HTML = Object.fromEntries(
@@ -5125,7 +5164,7 @@ function useClockSession() {
 
   // Attestations live with the session so a day signed on the phone shows as
   // signed on the desktop, and the other way round.
-  const [attested, setAttested] = useState<Set<number>>(new Set());
+  const [attested, setAttested] = useState<Set<number>>(() => new Set(SEED_ATTESTED_DATES));
   const attestDay = (date: number) => setAttested(prev => new Set([...prev, date]));
 
   // Re-acquire whenever the target site changes, mirroring a device refreshing
@@ -5159,14 +5198,32 @@ function useClockSession() {
   const closeOpenWorkRow = (rows: TodayWorkRow[], end: string, endedAt: Date, endLoc?: TimesheetPunchPin) =>
     rows.map(r => (r.end === null ? { ...r, end, endedAt, endLoc } : r));
 
+  // A rest break is off the clock: it closes the work entry, and ending it
+  // clocks back in as a new entry on the same job.
   const confirmEndBreak = () => {
     const t = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+    const resumedAt = new Date();
     recordPunch(`Break ended at ${t}`, snapshotPunchState());
     setClocked("in"); setBreakStart(null); setShowEarlyBreakModal(false);
-    setTimeline(prev => [{ time: t, label: "Break Ended", sub: `After ${fmt(breakElapsed)}`, color: "#0063a3" }, ...prev]);
+    setStartTime(resumedAt); setElapsed(0); setClockedInOffSite(!onSite);
     setBreakRows(prev => prev.map((r, i) => i === prev.length - 1 && r.end === null
       ? { ...r, end: t, endLoc: punchPinFromCurrent(`Break end · ${t}`) }
       : r));
+    setWorkRows(prev => [...prev, {
+      start: t, end: null, startedAt: resumedAt, endedAt: null,
+      startLoc: punchPinFromCurrent(`Clock in · ${t}`),
+      crew, dept, job, phase,
+    }]);
+    setTimeline(prev => [
+      {
+        time: t, label: "Clocked In", sub: `${job} · back from break`,
+        color: onSite ? "#0063a3" : "#d97706",
+        location: site ? (onSite ? `${site.name} · ${formatDistance(siteDistance)} from site center` : `${formatDistance(siteDistance)} from ${site.name}`) : undefined,
+        flagged: site ? !onSite : undefined,
+      },
+      { time: t, label: "Break Ended", sub: `After ${fmt(breakElapsed)}`, color: "#0063a3" },
+      ...prev,
+    ]);
   };
 
   const doClockIn = () => {
@@ -5300,7 +5357,7 @@ function useClockSession() {
     setClocked("meal"); setMealStart(new Date()); setMealElapsed(0);
     setShowMealModal(false); setMealAck(false); setShowBreakAlert(false);
     setTimeline(prev => [{ time: t, label: "On-Duty Meal Started", sub: "Staying on the clock", color: "#15803d" }, ...prev]);
-    setMealRows(prev => [...prev, { start: t, end: null, startLoc: punchPinFromCurrent(`On-duty meal start · ${t}`) }]);
+    setMealRows(prev => [...prev, { start: t, end: null, startedAt: new Date(), startLoc: punchPinFromCurrent(`On-duty meal start · ${t}`) }]);
   };
 
   const endOnDutyMeal = () => {
@@ -5315,11 +5372,16 @@ function useClockSession() {
 
   const handleBreak = () => {
     const t = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-    recordPunch(`Break started at ${t}`, snapshotPunchState());
+    recordPunch(`Clocked out for break at ${t}`, snapshotPunchState());
     setClocked("break"); setBreakStart(new Date()); setBreakElapsed(0);
     setShowBreakAlert(false);
-    setTimeline(prev => [{ time: t, label: "Break Started", sub: "Taking a break", color: "#d97706" }, ...prev]);
-    setBreakRows(prev => [...prev, { start: t, end: null, startLoc: punchPinFromCurrent(`Break start · ${t}`) }]);
+    setWorkRows(prev => closeOpenWorkRow(prev, t, new Date(), punchPinFromCurrent(`Clock out · ${t}`)));
+    setTimeline(prev => [
+      { time: t, label: "Break Started", sub: "Off the clock", color: "#d97706" },
+      { time: t, label: "Clocked Out", sub: `After ${fmt(elapsed)} · Break`, color: "#ab1f26" },
+      ...prev,
+    ]);
+    setBreakRows(prev => [...prev, { start: t, end: null, startedAt: new Date(), startLoc: punchPinFromCurrent(`Break start · ${t}`) }]);
   };
 
   const [showBreakAlert, setShowBreakAlert] = useState(false);
@@ -5356,7 +5418,7 @@ function useClockSession() {
   const shiftStartedAt = shiftStart ? timeOfDay(shiftStart) : null;
   const jobStartedAt = startTime && shiftStart && startTime.getTime() !== shiftStart.getTime() ? timeOfDay(startTime) : null;
   const shiftStartNote = shiftStartedAt
-    ? `Shift started ${shiftStartedAt}${jobStartedAt ? ` · This job since ${jobStartedAt}` : ""}`
+    ? `Shift started ${shiftStartedAt}${jobStartedAt ? ` · This entry since ${jobStartedAt}` : ""}`
     : null;
   const clockOutSummary: ClockOutSummaryData = {
     startedAt: shiftStartedAt ?? "—",
@@ -5885,11 +5947,10 @@ function MobileClockView({ session }: { session: ClockSession }) {
 
             {/* Sub actions */}
             {clocked === "in" && (
-              <div className="grid grid-cols-3 gap-[10px]">
+              <div className="grid grid-cols-2 gap-[10px]">
                 {([
                   { label: "Switch Job", icon: <Briefcase size={19} style={{ color: "#464b52" }} />, onPress: () => setShowDetailsSheet(true) },
                   { label: "Take Break", icon: <Clock size={19} style={{ color: "#464b52" }} />, onPress: handleBreak },
-                  { label: "On-Duty Meal", icon: <Utensils size={19} style={{ color: "#464b52" }} />, onPress: () => { setMealAck(false); setShowMealModal(true); } },
                 ]).map(a => (
                   <button key={a.label} type="button" onClick={a.onPress}
                     className="flex flex-col items-center gap-[6px]"
@@ -5911,7 +5972,7 @@ function MobileClockView({ session }: { session: ClockSession }) {
                 </div>
                 <p style={{ fontSize: 13, fontWeight: 700, color: "#252a2e", fontFamily: OS, ...OS_FVS, flex: 1 }}>Daily Attestation</p>
                 <span style={{ fontSize: 12, fontWeight: 600, color: "#6a6e79", fontFamily: OS, ...OS_FVS }}>
-                  {attested.size}/{ATTESTATION_DAYS.length}
+                  {ATTESTATION_DAYS.filter(d => attested.has(d.date)).length}/{ATTESTATION_DAYS.length}
                 </span>
               </div>
               <div style={{ padding: "0 14px 14px" }}>
@@ -6399,20 +6460,38 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
   const now = new Date();
   const [payPeriodId, setPayPeriodId] = useState(PAY_PERIODS[0].id);
   const [payPeriodMenuOpen, setPayPeriodMenuOpen] = useState(false);
+  const [attestAlertOpen, setAttestAlertOpen] = useState(false);
   const payPeriodIndex = Math.max(0, PAY_PERIODS.findIndex(p => p.id === payPeriodId));
   const payPeriod = PAY_PERIODS[payPeriodIndex];
   const mockTimesheetEntries = payPeriod.entries;
   const totalReg = mockTimesheetEntries.reduce((s, e) => s + e.reg, 0);
   const totalOT  = mockTimesheetEntries.reduce((s, e) => s + e.ot, 0);
   const totalTravel = mockTimesheetEntries.reduce((s, e) => s + e.travel, 0);
-  // A shift still running counts toward the current week, so the bar moves while people work.
-  const liveShiftHours = payPeriod.current && (clocked === "in" || clocked === "meal") ? elapsed / 3600 : 0;
+  const workRowHours = (r: TodayWorkRow) => ((r.endedAt ?? now).getTime() - r.startedAt.getTime()) / 3_600_000;
+  // Today's entries count toward the current week, so the bar moves while people work.
+  const liveShiftHours = payPeriod.current ? workRows.reduce((s, r) => s + workRowHours(r), 0) : 0;
   const weekRegular = totalReg + liveShiftHours;
   const hoursToWeeklyOT = WEEKLY_OT_THRESHOLD - weekRegular;
   const weekProgressTone = hoursToWeeklyOT <= 0 ? "over" : hoursToWeeklyOT <= WEEKLY_OT_WARNING_HOURS ? "near" : "ok";
+  const [attestingDay, setAttestingDay] = useState<AttestDay | null>(null);
+  const hasTodayPunches = workRows.length > 0 || breakRows.length > 0 || mealRows.length > 0;
+  const todayAttest: AttestDay | null = hasTodayPunches
+    ? { label: now.toLocaleDateString("en-US", { weekday: "short" }), date: now.getDate(), periodId: PAY_PERIODS[0].id, periodShort: shortPeriodLabel(PAY_PERIODS[0].label), closed: false }
+    : null;
+  // Oldest first across every pay period, so Review clears overdue days before current ones.
+  const allAttestDays = [...PERIOD_ATTEST_DAYS, ...(todayAttest ? [todayAttest] : [])];
+  const pendingAttestDays = allAttestDays.filter(d => !attested.has(d.date));
+  const overdueAttestCount = pendingAttestDays.filter(d => d.closed).length;
+  const pendingPeriodCount = new Set(pendingAttestDays.map(d => d.periodId)).size;
+  const pendingInPeriod = (periodId: string) => pendingAttestDays.filter(d => d.periodId === periodId);
+  const periodAttestDays = allAttestDays.filter(d => d.periodId === payPeriod.id);
+  const periodPendingCount = pendingInPeriod(payPeriod.id).length;
+  // PAY_PERIODS runs newest first; the banner lists the oldest period first.
+  const pendingPeriods = [...PAY_PERIODS].reverse()
+    .map(p => ({ period: p, days: pendingInPeriod(p.id) }))
+    .filter(g => g.days.length > 0);
+  const openAttestDay = (d: AttestDay) => { setAttestingDay(d); setPayPeriodId(d.periodId); };
 
-  const workRowHours = (r: TodayWorkRow) => ((r.endedAt ?? now).getTime() - r.startedAt.getTime()) / 3_600_000;
-  const [attestingDay, setAttestingDay] = useState<{ label: string; date: number } | null>(null);
   const timesheetDays = [
     ...[...new Set(mockTimesheetEntries.map(e => e.date))].map(date => {
       const entries = mockTimesheetEntries.filter(e => e.date === date);
@@ -6424,18 +6503,18 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
         entryCount: entries.length,
         reg: entries.reduce((s, e) => s + e.reg, 0),
         ot: entries.reduce((s, e) => s + e.ot, 0),
-        attest: payPeriod.current ? ATTESTATION_DAYS.find(d => d.date === dayNum) : undefined,
+        attest: periodAttestDays.find(d => d.date === dayNum) as AttestDay | undefined,
         isToday: false,
       };
     }),
-    ...(payPeriod.current && (workRows.length || breakRows.length || mealRows.length) ? [{
+    ...(payPeriod.current && todayAttest ? [{
       key: "today",
       title: `Today · ${now.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}`,
       entries: [] as typeof mockTimesheetEntries,
       entryCount: workRows.length + breakRows.length + mealRows.length,
       reg: workRows.reduce((s, r) => s + workRowHours(r), 0),
       ot: 0,
-      attest: { label: now.toLocaleDateString("en-US", { weekday: "short" }), date: now.getDate() },
+      attest: todayAttest as AttestDay | undefined,
       isToday: true,
     }] : []),
   ].reverse(); // built oldest → newest; shown most recent first
@@ -6443,45 +6522,63 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
   // With nothing to scroll, the two cards stretch to the taller one so an empty timesheet does not sit lopsided.
   const emptyPeriod = timesheetDays.length === 0;
 
-  // Review walks the unsigned days oldest first; reviewTotal is non-zero only while a review is running.
-  const allAttestDays = timesheetDays.flatMap(d => (d.attest ? [d.attest] : [])).reverse();
-  const pendingAttestDays = allAttestDays.filter(d => !attested.has(d.date));
+  // Review walks the unsigned days oldest first across every pay period, switching
+  // the table to each day's period; reviewTotal is non-zero only while a review runs.
   const [reviewTotal, setReviewTotal] = useState(0);
   // The modal calls onClose straight after onSubmit; that close must not end the review.
   const attestSubmittedRef = useRef(false);
   const startAttestationReview = () => {
     if (!pendingAttestDays.length) return;
     setReviewTotal(pendingAttestDays.length);
-    setAttestingDay(pendingAttestDays[0]);
+    openAttestDay(pendingAttestDays[0]);
   };
 
   const timesheetRows: TimesheetRow[] = timesheetDays.flatMap(day => {
-    const base = { closed: !payPeriod.current, attest: day.attest, dayTitle: day.title, dayMeta: `${day.reg.toFixed(2)} hrs · ${day.ot.toFixed(2)} OT` };
+    const base = { kind: "entry" as const, closed: !payPeriod.current, attest: day.attest, dayTitle: day.title, dayMeta: "" };
     const blank = { jobNum: "—", dept: "—", job: "—", rule: "—", hours: 0, ot: 0, ot2: 0, qty: 0, travel: 0, perDiem: 0 };
-    const rows: Omit<TimesheetRow, "id" | "dayStart">[] = day.isToday
+    type DayRow = Omit<TimesheetRow, "id" | "dayStart">;
+    // Today's punches sort by their exact timestamps, so a break started and ended
+    // within one minute still sits between the entries around it.
+    const byPunchTime = (r: { startedAt?: Date; start: string }) => r.startedAt?.getTime() ?? clockMinutes(r.start) * 60_000;
+    const rows: DayRow[] = day.isToday
       ? [
           ...workRows.map(wr => ({
-            ...base, ...blank, type: "work" as const, live: wr.end === null,
-            start: wr.start, end: wr.end, startLoc: wr.startLoc, endLoc: wr.endLoc,
-            jobNum: wr.crew.split(" - ")[0] || "—", dept: wr.dept, job: wr.job, phase: wr.phase, rule: "5b",
-            hours: workRowHours(wr),
+            at: byPunchTime(wr),
+            row: {
+              ...base, ...blank, type: "work" as const, live: wr.end === null,
+              start: wr.start, end: wr.end, startLoc: wr.startLoc, endLoc: wr.endLoc,
+              jobNum: wr.crew.split(" - ")[0] || "—", dept: wr.dept, job: wr.job, phase: wr.phase, rule: "5b",
+              hours: workRowHours(wr),
+            } as DayRow,
           })),
           ...breakRows.map(br => ({
-            ...base, ...blank, type: "break" as const, live: false,
-            start: br.start, end: br.end, startLoc: br.startLoc, endLoc: br.endLoc, phase: "Rest break",
+            at: byPunchTime(br),
+            row: {
+              ...base, ...blank, type: "break" as const, live: false,
+              start: br.start, end: br.end, startLoc: br.startLoc, endLoc: br.endLoc, phase: "Rest break",
+            } as DayRow,
           })),
           ...mealRows.map(mr => ({
-            ...base, ...blank, type: "meal" as const, live: false,
-            start: mr.start, end: mr.end, startLoc: mr.startLoc, endLoc: mr.endLoc, phase: "On-duty meal · paid",
+            at: byPunchTime(mr),
+            row: {
+              ...base, ...blank, type: "meal" as const, live: false,
+              start: mr.start, end: mr.end, startLoc: mr.startLoc, endLoc: mr.endLoc, phase: "On-duty meal · paid",
+            } as DayRow,
           })),
-        ].sort((a, b) => clockMinutes(a.start) - clockMinutes(b.start))
-      : day.entries.map(e => ({
-          ...base, type: e.phase === "Break" ? "break" as const : "work" as const, live: false,
+        ].sort((a, b) => a.at - b.at).map(x => x.row)
+      : day.entries.map((e): DayRow => ({
+          ...base, type: e.phase === "Break" ? "break" : "work", live: false,
           start: e.start, end: e.end, startLoc: e.clockInLoc, endLoc: e.clockOutLoc,
           jobNum: e.jobNum, dept: e.dept, job: e.job, phase: e.phase, rule: e.payRule,
           hours: e.reg, ot: e.ot, ot2: e.ot2, qty: e.qty, travel: e.travel, perDiem: e.perDiem,
-        }));
-    return rows.map((r, i) => ({ ...r, id: `${day.key}-${i}`, dayStart: i === 0 }));
+        })).sort((a, b) => clockMinutes(a.start) - clockMinutes(b.start));
+    const last = rows[rows.length - 1];
+    const dayMeta = rows.length ? `${rows[0].start} – ${last.end ?? "Now"}` : "";
+    const total: Omit<TimesheetRow, "id" | "dayStart"> = {
+      ...base, ...blank, kind: "total", type: "work", live: false, start: "", end: "", job: "", phase: "",
+      hours: rows.reduce((s, r) => s + r.hours, 0), ot: rows.reduce((s, r) => s + r.ot, 0),
+    };
+    return [...rows, total].map((r, i) => ({ ...r, dayMeta, id: `${day.key}-${i}`, dayStart: i === 0 }));
   });
 
   const [detailRow, setDetailRow] = useState<TimesheetRow | null>(null);
@@ -6503,23 +6600,25 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
       cellRenderer: (_: unknown, raw: unknown) => {
         const row = asRow(raw);
         const wrap = cellEl("ts-day");
+        if (row.kind === "total") {
+          wrap.setAttribute("data-day-total", "");
+          wrap.append(cellEl("ts-strong", "Day total"), cellEl("ts-muted", `${(row.hours + row.ot).toFixed(2)} hrs incl. OT`));
+          return wrap;
+        }
         if (!row.dayStart) return wrap;
         wrap.setAttribute("data-day-start", "");
         const titleRow = cellEl("ts-day-head");
         const checkIcon = () => modusEl("modus-wc-icon", { name: "check_circle", variant: "outlined", size: "xs", decorative: "", "custom-class": "ts-attested" });
-        if (row.closed) {
-          const icon = checkIcon();
-          icon.setAttribute("title", "Attested");
-          titleRow.append(icon);
-        } else if (row.attest) {
+        if (row.attest) {
           const attest = row.attest;
           const done = attested.has(attest.date);
+          const overdue = !done && attest.closed;
           const btn = modusEl("modus-wc-button", {
             shape: "square", color: "tertiary", variant: "borderless", size: "xs", "custom-class": "ts-attest-btn",
-            "aria-label": done ? `View attestation for ${row.dayTitle}` : `Attest ${row.dayTitle}`,
-            title: done ? "Attested" : "Attestation needed",
+            "aria-label": done ? `View attestation for ${row.dayTitle}` : `Attest ${row.dayTitle}${overdue ? " (overdue)" : ""}`,
+            title: done ? "Attested" : overdue ? "Attestation overdue" : "Attestation needed",
           });
-          btn.append(done ? checkIcon() : cellEl("ts-pending-dot"));
+          btn.append(done ? checkIcon() : cellEl(`ts-pending-dot${overdue ? " ts-pending-dot--overdue" : ""}`));
           btn.addEventListener("click", e => e.stopPropagation());
           btn.addEventListener("buttonClick", () => setAttestingDay(attest));
           titleRow.append(btn);
@@ -6534,6 +6633,7 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
       cellRenderer: (_: unknown, raw: unknown) => {
         const row = asRow(raw);
         const el = cellEl("ts-type");
+        if (row.kind === "total") return el;
         el.innerHTML = ENTRY_TYPE_TILE_HTML[row.type];
         if (row.live) el.setAttribute("data-live", "");
         return el;
@@ -6543,6 +6643,7 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
       id: key, accessor: key, header: key === "start" ? "Start" : "End", width: key === "end" ? "96px" : "72px",
       cellRenderer: (_: unknown, raw: unknown) => {
         const row = asRow(raw);
+        if (row.kind === "total") return cellEl("ts-time");
         if (key === "end" && row.live) return modusEl("modus-wc-badge", { color: "primary", variant: "filled", size: "sm", "custom-class": "whitespace-nowrap" }, "In progress");
         const el = cellEl("ts-time", (key === "start" ? row.start : row.end) ?? "—");
         if ((key === "start" ? row.startLoc : row.endLoc)?.flagged) {
@@ -6557,17 +6658,23 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
       id: "hours", accessor: "hours", header: "Hours", width: "60px",
       cellRenderer: (_: unknown, raw: unknown) => {
         const row = asRow(raw);
+        if (row.kind === "total") return cellEl("ts-cell-num ts-strong", row.hours.toFixed(2));
         return cellEl(`ts-cell-num${row.live ? " ts-strong" : ""}`, row.hours > 0 ? row.hours.toFixed(2) : "—");
       },
     },
     {
       id: "ot", accessor: "ot", header: "OT", width: "52px",
-      cellRenderer: (v: unknown) => cellEl("ts-cell-num", Number(v) > 0 ? Number(v).toFixed(2) : "—"),
+      cellRenderer: (_: unknown, raw: unknown) => {
+        const row = asRow(raw);
+        const strong = row.kind === "total" ? " ts-strong" : "";
+        return cellEl(`ts-cell-num${strong}`, row.ot > 0 ? row.ot.toFixed(2) : "—");
+      },
     },
     {
       id: "details", accessor: "id", header: "", width: "40px",
       cellRenderer: (_: unknown, raw: unknown) => {
         const row = asRow(raw);
+        if (row.kind === "total") return cellEl("");
         const btn = modusEl("modus-wc-button", { shape: "square", color: "tertiary", variant: "borderless", size: "xs", "aria-label": `Details for ${row.type} entry starting ${row.start}` });
         btn.append(modusEl("modus-wc-icon", { name: "chevron_right", variant: "outlined", size: "xs", decorative: "" }));
         return btn;
@@ -6783,10 +6890,13 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
         <AttestationModal
           key={attestingDay.date}
           day={attestingDay}
-          days={allAttestDays}
+          days={allAttestDays.map(d => ({ ...d, group: d.closed ? d.periodShort : "Current period" }))}
           isAttested={date => attested.has(date)}
-          onChangeDay={setAttestingDay}
-          stepLabel={reviewTotal ? `Day ${reviewTotal - pendingAttestDays.length + 1} of ${reviewTotal}` : undefined}
+          onChangeDay={d => { const next = allAttestDays.find(x => x.date === d.date); if (next) openAttestDay(next); }}
+          stepLabel={[
+            reviewTotal ? `Day ${reviewTotal - pendingAttestDays.length + 1} of ${reviewTotal}` : null,
+            attestingDay.closed ? `${attestingDay.periodShort} pay period${attested.has(attestingDay.date) ? "" : " · Overdue"}` : null,
+          ].filter(Boolean).join(" · ") || undefined}
           onClose={() => {
             if (attestSubmittedRef.current) { attestSubmittedRef.current = false; return; }
             setAttestingDay(null); setReviewTotal(0);
@@ -6795,8 +6905,8 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
             attestSubmittedRef.current = true;
             attestDay(attestingDay.date);
             const next = reviewTotal ? pendingAttestDays.find(d => d.date !== attestingDay.date) : undefined;
-            setAttestingDay(next ?? null);
-            if (!next) setReviewTotal(0);
+            if (next) openAttestDay(next);
+            else { setAttestingDay(null); setReviewTotal(0); }
           }}
         />
       )}
@@ -7016,11 +7126,10 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
 
           {/* Sub-action buttons */}
           {clocked === "in" && (
-            <div className="grid w-full grid-cols-3 gap-[10px] mb-[12px]">
+            <div className="grid w-full grid-cols-2 gap-[10px] mb-[12px]">
               {([
                 { label: "Switch Job", icon: <Briefcase size={19} style={{ color: "#464b52" }} />, onPress: beginSwitchJob },
                 { label: "Take Break", icon: <Coffee size={19} style={{ color: "#464b52" }} />, onPress: handleBreak },
-                { label: "On-Duty Meal", icon: <Utensils size={19} style={{ color: "#464b52" }} />, onPress: () => { setMealAck(false); setShowMealModal(true); } },
               ]).map(a => (
                 <button key={a.label} type="button" onClick={a.onPress}
                   className="flex flex-col items-center gap-[6px] transition-colors hover:bg-[#f7f8fa]"
@@ -7070,7 +7179,8 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
               </h2>
               <div className="flex items-center gap-[4px]">
                 <ModusWcButton shape="square" color="tertiary" variant="borderless" size="sm"
-                  aria-label="Previous pay period" disabled={payPeriodIndex === PAY_PERIODS.length - 1}
+                  aria-label="Previous pay period"
+                  disabled={payPeriodIndex === PAY_PERIODS.length - 1}
                   onButtonClick={() => setPayPeriodId(PAY_PERIODS[payPeriodIndex + 1].id)}>
                   <ModusWcIcon name="chevron_left" variant="outlined" size="xs" decorative />
                 </ModusWcButton>
@@ -7092,42 +7202,86 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
                     <ModusWcIcon name="expand_more" variant="outlined" size="xs" decorative />
                   </div>
                   <div slot="menu">
-                    {PAY_PERIODS.map(p => (
-                      <ModusWcMenuItem key={p.id} size="sm" value={p.id} label={p.label}
-                        subLabel={p.current ? "Current pay period" : undefined}
-                        selected={p.id === payPeriod.id}
-                        onItemSelect={(e) => { setPayPeriodId(e.detail.value); setPayPeriodMenuOpen(false); }} />
-                    ))}
+                    {PAY_PERIODS.map(p => {
+                      const days = allAttestDays.filter(d => d.periodId === p.id);
+                      const pending = pendingInPeriod(p.id).length;
+                      const status = !days.length ? null
+                        : pending ? (p.current ? `${pending} need attestation` : `${pending} overdue attestation${pending === 1 ? "" : "s"}`)
+                        : "All attested";
+                      return (
+                        <ModusWcMenuItem key={p.id} size="sm" value={p.id} label={p.label}
+                          subLabel={[p.current ? "Current pay period" : null, status].filter(Boolean).join(" · ") || undefined}
+                          selected={p.id === payPeriod.id}
+                          onItemSelect={(e) => { setPayPeriodId(e.detail.value); setPayPeriodMenuOpen(false); }} />
+                      );
+                    })}
                   </div>
                 </ModusWcDropdownMenu>
                 <ModusWcButton shape="square" color="tertiary" variant="borderless" size="sm"
-                  aria-label="Next pay period" disabled={payPeriodIndex === 0}
+                  aria-label="Next pay period"
+                  disabled={payPeriodIndex === 0}
                   onButtonClick={() => setPayPeriodId(PAY_PERIODS[payPeriodIndex - 1].id)}>
                   <ModusWcIcon name="chevron_right" variant="outlined" size="xs" decorative />
                 </ModusWcButton>
+                {pendingPeriods.length > 0 && (
+                  <ModusWcDropdownMenu
+                    buttonAriaLabel={`Missing attestations in ${pendingPeriodCount} pay ${pendingPeriodCount === 1 ? "period" : "periods"}`}
+                    buttonShape="square"
+                    buttonVariant="borderless"
+                    buttonColor="tertiary"
+                    buttonSize="sm"
+                    menuSize="sm"
+                    menuPlacement="bottom-end"
+                    menuOffset={4}
+                    menuStrategy="fixed"
+                    customClass="attest-alert-menu"
+                    menuVisible={attestAlertOpen}
+                    onMenuVisibilityChange={(e) => setAttestAlertOpen(e.detail.isVisible)}>
+                    <div slot="button" className="flex items-center">
+                      <ModusWcIcon name="warning" variant="solid" size="sm" decorative customClass="attest-alert-icon" />
+                    </div>
+                    <div slot="menu">
+                      <div className="attest-alert-header">
+                        <p className="attest-alert-title">Missing attestations</p>
+                        <p className="attest-alert-text">
+                          {`${pendingAttestDays.length} ${pendingAttestDays.length === 1 ? "day needs" : "days need"} attestation across ${pendingPeriodCount} pay ${pendingPeriodCount === 1 ? "period" : "periods"}${overdueAttestCount ? ` · ${overdueAttestCount} overdue` : ""}.`}
+                        </p>
+                      </div>
+                      {pendingPeriods.map(({ period: p, days }) => (
+                        <ModusWcMenuItem key={p.id} size="sm" value={p.id}
+                          label={`${p.label}${p.current ? " (Current)" : ""}`}
+                          subLabel={`${p.current
+                            ? `${days.length} ${days.length === 1 ? "day" : "days"} to attest`
+                            : `${days.length} ${days.length === 1 ? "day" : "days"} overdue`}: ${days.map(d => `${d.label} Jul ${d.date}`).join(", ")}`}
+                          onItemSelect={() => { setAttestAlertOpen(false); openAttestDay(days[0]); }} />
+                      ))}
+                      {pendingPeriodCount > 1 && (
+                        <div className="attest-alert-footer">
+                          <ModusWcButton color="tertiary" variant="outlined" size="xs"
+                            onButtonClick={() => { setAttestAlertOpen(false); startAttestationReview(); }}>
+                            Review all
+                          </ModusWcButton>
+                        </div>
+                      )}
+                    </div>
+                  </ModusWcDropdownMenu>
+                )}
               </div>
             </div>
-            {/* Attestation status for the whole pay period */}
-            {payPeriod.current && !emptyPeriod && (
-              <div role="status" className="flex flex-wrap items-center justify-between gap-[12px] px-[16px] py-[8px]"
-                style={pendingAttestDays.length
-                  ? { background: "#fffbeb", borderBottom: "1px solid #fde68a" }
-                  : { background: "#ffffff", borderBottom: "1px solid #e0e1e9" }}>
-                <div className="flex items-center gap-[8px]">
-                  {pendingAttestDays.length
-                    ? <span className="ts-pending-dot" aria-hidden />
-                    : <ModusWcIcon name="check_circle" variant="outlined" size="xs" decorative customClass="ts-attested" />}
-                  <p style={{ fontSize: 12, fontWeight: 600, color: pendingAttestDays.length ? "#92400e" : "#6a6e79", fontFamily: OS, ...OS_FVS }}>
-                    {pendingAttestDays.length
-                      ? `${pendingAttestDays.length} ${pendingAttestDays.length === 1 ? "day needs" : "days need"} attestation`
-                      : "All days attested"}
-                  </p>
+            {payPeriod.current && periodPendingCount > 0 && (
+              <div role="status" className="attest-banner">
+                <div className="flex min-w-0 flex-wrap items-baseline gap-x-[8px] gap-y-[2px]">
+                  <span className="attest-banner-title">
+                    {`${periodPendingCount} ${periodPendingCount === 1 ? "day needs" : "days need"} attestation this pay period`}
+                  </span>
+                  <span className="attest-banner-days">
+                    {pendingInPeriod(payPeriod.id).map(d => `${d.label}, Jul ${d.date}`).join(" · ")}
+                  </span>
                 </div>
-                {pendingAttestDays.length > 0 && (
-                  <ModusWcButton color="tertiary" variant="outlined" size="xs" onButtonClick={startAttestationReview}>
-                    Review
-                  </ModusWcButton>
-                )}
+                <ModusWcButton color="tertiary" variant="outlined" size="xs"
+                  onButtonClick={() => openAttestDay(pendingInPeriod(payPeriod.id)[0])}>
+                  Review
+                </ModusWcButton>
               </div>
             )}
             {/* Stats strip: week toward overtime, then pay-period overtime, travel and attestation */}
@@ -7160,9 +7314,10 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
                 {([
                   ["OT", totalOT.toFixed(2), "#252a2e"],
                   ["Travel", totalTravel.toFixed(2), "#252a2e"],
-                  ...(payPeriod.current
-                    ? [["Attested", `${allAttestDays.length - pendingAttestDays.length}/${allAttestDays.length}`, pendingAttestDays.length ? "#b45309" : "#252a2e"]]
-                    : timesheetDays.length ? [["Attested", "All", "#252a2e"]] : []),
+                  ...(periodAttestDays.length
+                    ? [["Attested", `${periodAttestDays.length - periodPendingCount}/${periodAttestDays.length}`,
+                        !periodPendingCount ? "#252a2e" : payPeriod.current ? "#b45309" : "#b91c1c"]]
+                    : []),
                 ] as [string, string, string][]).map(([label, value, color], i) => (
                   <p key={label} className="px-[12px]" style={{ fontSize: 12, color: "#6a6e79", fontFamily: OS, ...OS_FVS, fontVariantNumeric: "tabular-nums", borderLeft: i ? "1px solid #e0e1e9" : undefined }}>
                     {label} <span style={{ fontWeight: 700, color }}>{value}</span>
@@ -7179,7 +7334,10 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
                 hover
                 columns={timesheetColumns}
                 data={timesheetRows}
-                onRowClick={(e) => setDetailRow(e.detail.row as TimesheetRow)}
+                onRowClick={(e) => {
+                  const row = e.detail.row as TimesheetRow;
+                  if (row.kind === "entry") setDetailRow(row);
+                }}
               />
             </div>
 

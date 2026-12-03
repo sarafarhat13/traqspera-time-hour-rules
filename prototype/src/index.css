@@ -249,6 +249,8 @@ table.timesheet-table thead th:nth-child(8) { text-align: right; }
 .timesheet-table tbody tr:has([data-day-start]) td { border-top: 2px solid #cbced4; }
 .timesheet-table tbody tr:first-child td { border-top: none; }
 .timesheet-table tbody tr:has([data-live]) td { background: #f0f7fc; }
+.timesheet-table tbody tr:has([data-day-total]) { cursor: default; }
+.timesheet-table tbody tr:has([data-day-total]) td { background: var(--modus-wc-color-base-100, #f5f5f8); vertical-align: middle; }
 .timesheet-table .ts-day { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .timesheet-table .ts-day-head { display: flex; align-items: center; gap: 2px; margin-left: -6px; }
 .timesheet-table .ts-day-head > modus-wc-icon { padding: 0 6px; }
@@ -258,6 +260,16 @@ table.timesheet-table thead th:nth-child(8) { text-align: right; }
 .attest-done-icon { color: var(--modus-wc-color-success, #1e8a44); }
 .ts-pending-dot { display: inline-block; width: 8px; height: 8px; border-radius: 9999px; background: var(--modus-wc-color-warning, #f59e0b); }
 .timesheet-table .ts-day-title { font-size: 13px; font-weight: 700; }
+.ts-pending-dot--overdue { background: var(--modus-wc-color-error, #dc2626); }
+.attest-overdue-icon { color: var(--modus-wc-color-error, #dc2626); }
+.attest-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 16px; background: #fefce8; border-bottom: 1px solid #fef08a; font-family: 'Open Sans', sans-serif; }
+.attest-banner-title { font-size: 12px; font-weight: 600; color: #854d0e; }
+.attest-banner-days { font-size: 12px; color: #a16207; }
+.attest-alert-icon { color: #f5b301; }
+.attest-alert-header { max-width: 300px; padding: 8px 12px 6px; border-bottom: 1px solid var(--modus-wc-color-base-200, #e9eaf0); }
+.attest-alert-title { font-size: 13px; font-weight: 700; color: var(--modus-wc-color-base-content, #252a2e); }
+.attest-alert-text { margin-top: 2px; font-size: 12px; color: var(--modus-wc-color-base-content-low-contrast, #6a6e79); }
+.attest-alert-footer { display: flex; justify-content: flex-end; padding: 6px 12px 8px; border-top: 1px solid var(--modus-wc-color-base-200, #e9eaf0); }
 .pay-period-menu-tag { font-weight: 400; color: var(--modus-wc-color-base-content-low-contrast, #6a6e79); }
 .timesheet-table .ts-muted { font-size: 11px; color: var(--modus-wc-color-base-content-low-contrast, #6a6e79); }
 .timesheet-table .ts-type { display: flex; justify-content: center; }
