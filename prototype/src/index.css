@@ -250,7 +250,15 @@ table.timesheet-table thead th:nth-child(8) { text-align: right; }
 .timesheet-table tbody tr:first-child td { border-top: none; }
 .timesheet-table tbody tr:has([data-live]) td { background: #f0f7fc; }
 .timesheet-table tbody tr:has([data-day-total]) { cursor: default; }
-.timesheet-table tbody tr:has([data-day-total]) td { background: var(--modus-wc-color-base-100, #f5f5f8); vertical-align: middle; }
+.timesheet-table tbody tr:has([data-day-total]) td { background: var(--modus-wc-color-base-100, #f5f5f8); vertical-align: bottom; }
+.timesheet-table tbody tr:has([data-today]) td:first-child { position: relative; }
+.timesheet-table tbody tr:has([data-today]) td:first-child::before {
+  content: ""; position: absolute; left: 0; top: -1px; bottom: 0; width: 4px; z-index: 1;
+  background: var(--modus-wc-color-primary, #0063a3);
+}
+.timesheet-table tbody tr:has([data-today][data-day-start]) td:first-child::before { top: 0; }
+.timesheet-table .ts-day-total { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; }
+.timesheet-table .ts-day-total-label { font-size: 10px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--modus-wc-color-base-content-low-contrast, #6a6e79); }
 .timesheet-table .ts-day { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
 .timesheet-table .ts-day-head { display: flex; align-items: center; gap: 2px; margin-left: -6px; }
 .timesheet-table .ts-day-head > modus-wc-icon { padding: 0 6px; }
@@ -262,6 +270,22 @@ table.timesheet-table thead th:nth-child(8) { text-align: right; }
 .timesheet-table .ts-day-title { font-size: 13px; font-weight: 700; }
 .ts-pending-dot--overdue { background: var(--modus-wc-color-error, #dc2626); }
 .attest-overdue-icon { color: var(--modus-wc-color-error, #dc2626); }
+.attest-day-menu-wrap, .attest-day-menu, .attest-day-menu > modus-wc-button { display: block; width: 100%; }
+.attest-day-menu > modus-wc-button > button.modus-wc-btn { width: 100%; height: auto; min-height: 40px; padding: 6px 12px; justify-content: flex-start; background: var(--modus-wc-color-base-page, #ffffff); border-color: var(--modus-wc-color-base-300, #cbced4); font-weight: 400; }
+.attest-day-menu > modus-wc-button > button.modus-wc-btn:hover { background: var(--modus-wc-color-base-100, #f5f5f8); }
+.attest-day-option { display: flex; flex: 1; min-width: 0; align-items: center; gap: 8px; text-align: left; }
+.attest-day-date { font-size: 14px; font-weight: 600; color: var(--modus-wc-color-base-content, #252a2e); }
+.attest-day-group { font-size: 13px; color: var(--modus-wc-color-base-content-low-contrast, #6a6e79); }
+.attest-day-end { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.attest-day-badge { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+modus-wc-dropdown-menu.modus-wc-dropdown-menu.attest-day-menu .menu-wrapper { width: var(--attest-day-menu-width, 100%); z-index: 1100; }
+modus-wc-dropdown-menu.attest-day-menu ul.modus-wc-menu { max-height: 320px; overflow-y: auto; flex-wrap: nowrap; background: var(--modus-wc-color-base-page, #ffffff); box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1); }
+modus-wc-dropdown-menu.attest-day-menu modus-wc-menu-item li.modus-wc-menu-item { display: flex; flex-direction: row; flex-wrap: nowrap; align-items: center; gap: 8px; padding-right: 12px; }
+modus-wc-dropdown-menu.attest-day-menu modus-wc-menu-item li.modus-wc-menu-item > button { flex: 1; min-width: 0; }
+modus-wc-dropdown-menu.attest-day-menu modus-wc-menu-item li.modus-wc-menu-item:hover { background: var(--modus-wc-color-base-100, #f5f5f8); }
+modus-wc-dropdown-menu.attest-day-menu modus-wc-menu-item li.modus-wc-menu-item > *,
+modus-wc-dropdown-menu.attest-day-menu modus-wc-menu-item li.modus-wc-menu-item > *:hover { background: transparent; }
+modus-wc-dropdown-menu.attest-day-menu modus-wc-menu-item li.modus-wc-menu-item[aria-selected="true"] { background: #e8f2fa; }
 .attest-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 16px; background: #fefce8; border-bottom: 1px solid #fef08a; font-family: 'Open Sans', sans-serif; }
 .attest-banner-title { font-size: 12px; font-weight: 600; color: #854d0e; }
 .attest-banner-days { font-size: 12px; color: #a16207; }

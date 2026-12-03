@@ -3830,10 +3830,19 @@ function AttestationModal({ day, onClose, onSubmit, showAuditTrail = false, audi
 
   const dayDateStr = (d: { label: string; date: number }) => `${d.label} 2026/07/${d.date}`;
   const dateStr = dayDateStr(day);
-  const dayOptions = (days ?? [day]).map((d: { label: string; date: number; group?: string }) => ({
-    value: String(d.date),
-    label: [dayDateStr(d), d.group, isAttested ? (isAttested(d.date) ? "Attested" : "Needs attestation") : null].filter(Boolean).join(" · "),
-  }));
+  const dayList: { label: string; date: number; group?: string }[] = days ?? [day];
+  const selectedDay: { label: string; date: number; group?: string } = dayList.find(d => d.date === day.date) ?? day;
+  const [dayMenuOpen, setDayMenuOpen] = useState(false);
+  const dayMenuWrapRef = useRef<HTMLDivElement>(null);
+  const dayStatusBadge = (date: number) => {
+    if (!isAttested) return null;
+    const done = isAttested(date);
+    return (
+      <ModusWcBadge key={done ? "done" : "missing"} color={done ? "success" : "warning"} variant="filled" size="sm" customClass="attest-day-badge">
+        {done ? "Completed" : "Missing"}
+      </ModusWcBadge>
+    );
+  };
   const dayAttested = isAttested?.(day.date) ?? false;
   const canSubmit = !dayAttested && attestationCanSubmit(questions, answers, mealPenalty);
   const hasInProgressAnswers = questions.some((q) => answers[q.id]?.answer);
@@ -3895,24 +3904,45 @@ function AttestationModal({ day, onClose, onSubmit, showAuditTrail = false, audi
 
   const formBody = (
     <>
-      <div className="flex flex-col gap-[8px]">
-        <ModusWcSelect
-          aria-label="Attestation date"
-          value={String(day.date)}
-          options={dayOptions}
-          disabled={!onChangeDay || dayOptions.length < 2}
-          onInputChange={(e) => {
-            const next = (days ?? []).find(d => String(d.date) === readInputString(e));
-            if (next && next.date !== day.date) onChangeDay?.(next);
-          }}
-        />
-        {isAttested && (
-          <div>
-            <ModusWcBadge key={dayAttested ? "attested" : "pending"} color={dayAttested ? "success" : "warning"} variant="filled" size="sm">
-              {dayAttested ? "Attested" : "Needs attestation"}
-            </ModusWcBadge>
-          </div>
-        )}
+      <div ref={dayMenuWrapRef} className="attest-day-menu-wrap">
+      <ModusWcDropdownMenu
+        buttonAriaLabel={`Attestation date: ${dateStr}`}
+        buttonVariant="outlined"
+        buttonColor="tertiary"
+        buttonSize="md"
+        menuSize="md"
+        menuPlacement="bottom-start"
+        menuOffset={4}
+        menuStrategy="fixed"
+        customClass="attest-day-menu"
+        disabled={!onChangeDay || dayList.length < 2}
+        menuVisible={dayMenuOpen}
+        onMenuVisibilityChange={(e) => {
+          const wrap = dayMenuWrapRef.current;
+          if (e.detail.isVisible && wrap) wrap.style.setProperty("--attest-day-menu-width", `${wrap.offsetWidth}px`);
+          setDayMenuOpen(e.detail.isVisible);
+        }}>
+        <div slot="button" className="attest-day-option">
+          <span className="attest-day-date">{dateStr}</span>
+          {selectedDay.group && <span className="attest-day-group">{selectedDay.group}</span>}
+          <span className="attest-day-end">
+            {dayStatusBadge(day.date)}
+            <ModusWcIcon name="expand_more" variant="outlined" size="sm" decorative />
+          </span>
+        </div>
+        <div slot="menu">
+          {[...dayList.filter(d => !isAttested?.(d.date)), ...dayList.filter(d => isAttested?.(d.date))].map(d => (
+            <ModusWcMenuItem key={d.date} value={String(d.date)} selected={d.date === day.date}
+              label={dayDateStr(d)} subLabel={d.group}
+              onItemSelect={() => {
+                setDayMenuOpen(false);
+                if (d.date !== day.date) onChangeDay?.(d);
+              }}>
+              {dayStatusBadge(d.date)}
+            </ModusWcMenuItem>
+          ))}
+        </div>
+      </ModusWcDropdownMenu>
       </div>
 
       <div>
@@ -4641,6 +4671,7 @@ type TimesheetRow = {
   // Each day closes with a "total" row that sums its entries.
   kind: "entry" | "total";
   dayStart: boolean;
+  today: boolean;
   dayTitle: string;
   dayMeta: string;
   attest?: AttestDay;
@@ -6534,7 +6565,7 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
   };
 
   const timesheetRows: TimesheetRow[] = timesheetDays.flatMap(day => {
-    const base = { kind: "entry" as const, closed: !payPeriod.current, attest: day.attest, dayTitle: day.title, dayMeta: "" };
+    const base = { kind: "entry" as const, closed: !payPeriod.current, today: day.isToday, attest: day.attest, dayTitle: day.title, dayMeta: "" };
     const blank = { jobNum: "—", dept: "—", job: "—", rule: "—", hours: 0, ot: 0, ot2: 0, qty: 0, travel: 0, perDiem: 0 };
     type DayRow = Omit<TimesheetRow, "id" | "dayStart">;
     // Today's punches sort by their exact timestamps, so a break started and ended
@@ -6600,9 +6631,9 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
       cellRenderer: (_: unknown, raw: unknown) => {
         const row = asRow(raw);
         const wrap = cellEl("ts-day");
+        if (row.today) wrap.setAttribute("data-today", "");
         if (row.kind === "total") {
           wrap.setAttribute("data-day-total", "");
-          wrap.append(cellEl("ts-strong", "Day total"), cellEl("ts-muted", `${(row.hours + row.ot).toFixed(2)} hrs incl. OT`));
           return wrap;
         }
         if (!row.dayStart) return wrap;
@@ -6658,7 +6689,11 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
       id: "hours", accessor: "hours", header: "Hours", width: "60px",
       cellRenderer: (_: unknown, raw: unknown) => {
         const row = asRow(raw);
-        if (row.kind === "total") return cellEl("ts-cell-num ts-strong", row.hours.toFixed(2));
+        if (row.kind === "total") {
+          const el = cellEl("ts-cell-num ts-day-total");
+          el.append(cellEl("ts-day-total-label", "Total"), cellEl("ts-strong", row.hours.toFixed(2)));
+          return el;
+        }
         return cellEl(`ts-cell-num${row.live ? " ts-strong" : ""}`, row.hours > 0 ? row.hours.toFixed(2) : "—");
       },
     },
