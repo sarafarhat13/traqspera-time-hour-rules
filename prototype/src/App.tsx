@@ -4693,8 +4693,6 @@ type TimesheetRow = {
   perDiem: number;
 };
 
-const TIMESHEET_ENTRY_MODAL_ID = "timesheet-entry-modal";
-
 // Table cells are plain DOM, so the React tiles are rendered once and reused as markup.
 const ENTRY_TYPE_TILE_HTML = Object.fromEntries(
   (Object.keys(ENTRY_TYPE_TILE) as TimesheetEntryType[]).map(t => [t, renderToStaticMarkup(<EntryTypeTile type={t} />)]),
@@ -4952,58 +4950,6 @@ function PunchUndoToast({ punch, onUndo, onDismiss }: {
 }
 
 type ClockOutSummaryData = { startedAt: string; worked: string; job: string; phase: string; breaks: number; meals: number };
-
-// The columns trimmed from the pay-period table, plus where each punch was made.
-function TimesheetEntryDetails({ row, onOpenMap }: { row: TimesheetRow; onOpenMap: (pin: TimesheetPunchPin) => void }) {
-  const hrs = (n: number) => (n > 0 ? n.toFixed(2) : "—");
-  const fields: [string, string][] = [
-    ["Start", row.start],
-    ["End", row.live ? "In progress" : row.end ?? "—"],
-    ["Job #", row.jobNum],
-    ["Department", row.dept],
-    ["Job", row.job],
-    ["Phase", row.phase],
-    ["Pay rule", row.rule],
-    ["Regular", hrs(row.hours)],
-    ["Overtime", hrs(row.ot)],
-    ["OT2", hrs(row.ot2)],
-    ["Quantity", row.qty > 0 ? String(row.qty) : "—"],
-    ["Travel", hrs(row.travel)],
-    ["Per diem", row.perDiem > 0 ? `$${row.perDiem}` : "—"],
-  ];
-  const punches = ([["Start location", row.startLoc], ["End location", row.endLoc]] as const).filter(([, pin]) => pin);
-  return (
-    <div className="flex flex-col gap-[12px]">
-      <dl className="grid grid-cols-[auto_1fr] gap-x-[16px] gap-y-[8px] rounded-[8px] px-[14px] py-[12px]"
-        style={{ background: "#f7f7fb", border: "1px solid #e0e1e9" }}>
-        {fields.map(([label, value]) => (
-          <Fragment key={label}>
-            <dt style={{ fontSize: 12, color: "#6a6e79", fontFamily: OS, ...OS_FVS }}>{label}</dt>
-            <dd style={{ fontSize: 12, fontWeight: 600, color: "#252a2e", fontFamily: OS, ...OS_FVS, textAlign: "right", fontVariantNumeric: "tabular-nums" }}>{value}</dd>
-          </Fragment>
-        ))}
-      </dl>
-      {punches.length > 0 && (
-        <div className="flex flex-col gap-[8px]">
-          {punches.map(([label, pin]) => (
-            <div key={label} className="flex items-center justify-between gap-[12px]">
-              <div className="min-w-0">
-                <p style={{ fontSize: 12, fontWeight: 600, color: "#252a2e", fontFamily: OS, ...OS_FVS }}>{label}</p>
-                <p style={{ fontSize: 11, color: pin!.flagged ? "#b45309" : "#6a6e79", fontFamily: OS, ...OS_FVS }}>
-                  {pin!.flagged ? `Off site · ${pin!.site.name}` : pin!.site.name}
-                </p>
-              </div>
-              <ModusWcButton color="tertiary" variant="outlined" size="sm" onButtonClick={() => onOpenMap(pin!)}>
-                <ModusWcIcon name="map" variant="outlined" size="xs" decorative />
-                View map
-              </ModusWcButton>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
 
 function ClockOutSummary({ summary }: { summary: ClockOutSummaryData }) {
   const { startedAt, worked, job, phase, breaks, meals } = summary;
@@ -6594,21 +6540,12 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
     const total: DayRow = {
       ...base, ...blank, kind: "total", type: "work", live: false, start: "", end: "", job: "", phase: "",
       hours: rows.reduce((s, r) => s + r.hours, 0), ot: rows.reduce((s, r) => s + r.ot, 0),
+      ot2: rows.reduce((s, r) => s + r.ot2, 0), qty: rows.reduce((s, r) => s + r.qty, 0),
+      travel: rows.reduce((s, r) => s + r.travel, 0), perDiem: rows.reduce((s, r) => s + r.perDiem, 0),
     };
     return [header, ...rows, total].map((r, i) => ({ ...r, dayMeta, id: `${day.key}-${i}` }));
   });
 
-  const [detailRow, setDetailRow] = useState<TimesheetRow | null>(null);
-  useEffect(() => {
-    const el = document.getElementById(TIMESHEET_ENTRY_MODAL_ID) as HTMLDialogElement | null;
-    if (!el) return;
-    if (detailRow) { if (!el.open) el.showModal(); }
-    else if (el.open) el.close();
-    const onClose = () => setDetailRow(null);
-    el.addEventListener("close", onClose);
-    return () => el.removeEventListener("close", onClose);
-  }, [detailRow]);
-  const openPunchMapFromDetails = (pin: TimesheetPunchPin) => { setDetailRow(null); setPunchMapPin(pin); };
 
   const asRow = (row: unknown) => row as TimesheetRow;
   const timesheetColumns = [
@@ -6653,52 +6590,64 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
       },
     },
     ...(["start", "end"] as const).map(key => ({
-      id: key, accessor: key, header: key === "start" ? "Start" : "End", width: key === "end" ? "96px" : "72px",
+      id: key, accessor: key, header: key === "start" ? "Start" : "End", width: key === "end" ? "112px" : "100px",
       cellRenderer: (_: unknown, raw: unknown) => {
         const row = asRow(raw);
         if (row.kind !== "entry") return cellEl("ts-time");
         if (key === "end" && row.live) return modusEl("modus-wc-badge", { color: "primary", variant: "filled", size: "sm", "custom-class": "whitespace-nowrap" }, "In progress");
-        const el = cellEl("ts-time", (key === "start" ? row.start : row.end) ?? "—");
-        if ((key === "start" ? row.startLoc : row.endLoc)?.flagged) {
+        const time = key === "start" ? row.start : row.end;
+        const pin = key === "start" ? row.startLoc : row.endLoc;
+        const el = cellEl("ts-time", time ?? "—");
+        if (pin?.flagged) {
           el.append(modusEl("modus-wc-icon", { name: "warning", variant: "outlined", size: "xs", "aria-label": "Off-site punch", "custom-class": "ts-flag" }));
+        }
+        if (pin && time) {
+          const btn = modusEl("modus-wc-button", {
+            shape: "square", color: "tertiary", variant: "borderless", size: "xs", "custom-class": "ts-map-btn",
+            "aria-label": `View ${key === "start" ? "start" : "end"} location for ${row.dayTitle} ${time}`,
+            title: pin.flagged ? `Off site · ${pin.site.name}` : pin.site.name,
+          });
+          btn.append(modusEl("modus-wc-icon", { name: "map", variant: "outlined", size: "xs", decorative: "" }));
+          btn.addEventListener("buttonClick", () => setPunchMapPin(pin));
+          el.append(btn);
         }
         return el;
       },
     })),
-    { id: "job", accessor: "job", header: "Job", cellRenderer: (_: unknown, raw: unknown) => cellEl("ts-wrap", asRow(raw).kind === "entry" ? asRow(raw).job : "") },
-    { id: "phase", accessor: "phase", header: "Phase", cellRenderer: (_: unknown, raw: unknown) => cellEl("ts-wrap", asRow(raw).kind === "entry" ? asRow(raw).phase : "") },
-    {
-      id: "hours", accessor: "hours", header: "Hours", width: "60px",
+    ...([
+      ["jobNum", "Job #", "80px"],
+      ["dept", "Department", "120px"],
+      ["job", "Job", undefined],
+      ["phase", "Phase", undefined],
+      ["rule", "Rule", "52px"],
+    ] as const).map(([key, header, width]) => ({
+      id: key, accessor: key, header, width,
       cellRenderer: (_: unknown, raw: unknown) => {
         const row = asRow(raw);
+        return cellEl("ts-wrap", row.kind === "entry" ? row[key] : "");
+      },
+    })),
+    ...([
+      ["hours", "Hours", "64px", fmtTsHours],
+      ["ot", "OT", "56px", fmtTsHours],
+      ["ot2", "OT2", "56px", fmtTsHours],
+      ["qty", "Qty", "52px", fmtTsQty],
+      ["travel", "Travel", "60px", fmtTsHours],
+      ["perDiem", "Per Diem", "72px", fmtTsPerDiem],
+    ] as const).map(([key, header, width, fmt]) => ({
+      id: key, accessor: key, header, width,
+      cellRenderer: (_: unknown, raw: unknown) => {
+        const row = asRow(raw);
+        if (row.kind === "day") return cellEl("ts-cell-num");
         if (row.kind === "total") {
           const el = cellEl("ts-cell-num ts-day-total");
-          el.append(cellEl("ts-day-total-label", "Total"), cellEl("ts-strong", row.hours.toFixed(2)));
+          if (key === "hours") el.append(cellEl("ts-day-total-label", "Total"));
+          el.append(cellEl("ts-strong", fmt(row[key])));
           return el;
         }
-        if (row.kind === "day") return cellEl("ts-cell-num");
-        return cellEl(`ts-cell-num${row.live ? " ts-strong" : ""}`, row.hours > 0 ? row.hours.toFixed(2) : "—");
+        return cellEl(`ts-cell-num${row.live && key === "hours" ? " ts-strong" : ""}`, fmt(row[key]));
       },
-    },
-    {
-      id: "ot", accessor: "ot", header: "OT", width: "52px",
-      cellRenderer: (_: unknown, raw: unknown) => {
-        const row = asRow(raw);
-        if (row.kind === "day") return cellEl("ts-cell-num");
-        const strong = row.kind === "total" ? " ts-strong" : "";
-        return cellEl(`ts-cell-num${strong}`, row.ot > 0 ? row.ot.toFixed(2) : "—");
-      },
-    },
-    {
-      id: "details", accessor: "id", header: "", width: "40px",
-      cellRenderer: (_: unknown, raw: unknown) => {
-        const row = asRow(raw);
-        if (row.kind !== "entry") return cellEl("");
-        const btn = modusEl("modus-wc-button", { shape: "square", color: "tertiary", variant: "borderless", size: "xs", "aria-label": `Details for ${row.type} entry starting ${row.start}` });
-        btn.append(modusEl("modus-wc-icon", { name: "chevron_right", variant: "outlined", size: "xs", decorative: "" }));
-        return btn;
-      },
-    },
+    })),
   ];
 
   const ClockJobSelectField = ({ label, value, onChange, options, required, invalid }: {
@@ -7051,21 +7000,6 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
         </div>
       </ModusWcModal>
 
-      <ModusWcModal modalId={TIMESHEET_ENTRY_MODAL_ID} customClass="timesheet-entry-modal" aria-label="Time entry details">
-        <p slot="header" style={{ fontSize: 17, fontWeight: 700, color: "#252a2e", fontFamily: OS, ...OS_FVS }}>
-          {detailRow ? `${ENTRY_TYPE_TILE[detailRow.type].label} entry · ${detailRow.dayTitle}` : "Time entry"}
-        </p>
-        <div slot="content">
-          {detailRow && (
-            <TimesheetEntryDetails row={detailRow} onOpenMap={openPunchMapFromDetails} />
-          )}
-        </div>
-        <div slot="footer" className="flex justify-end">
-          <ModusWcButton color="tertiary" variant="outlined" size="sm" onButtonClick={() => setDetailRow(null)}>
-            Close
-          </ModusWcButton>
-        </div>
-      </ModusWcModal>
 
       {viewMode === "mobile" && <MobileClockView session={session} />}
 
@@ -7327,10 +7261,6 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
                 hover
                 columns={timesheetColumns}
                 data={timesheetRows}
-                onRowClick={(e) => {
-                  const row = e.detail.row as TimesheetRow;
-                  if (row.kind === "entry") setDetailRow(row);
-                }}
               />
             </div>
 

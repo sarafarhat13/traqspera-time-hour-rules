@@ -236,23 +236,18 @@ modus-wc-collapse .tq-rest-breaks-collapse .modus-wc-collapse-description {
 
 /* Pay-period arrows sit on the navy timesheet header, so they need light ink. */
 .clock-out-modal .modus-wc-modal-box { width: 92vw; max-width: 440px; }
-.timesheet-entry-modal .modus-wc-modal-box { width: 92vw; max-width: 460px; }
 
 /* Pay-period table: one modus-wc-table, with days marked by the first row of each day. */
-table.timesheet-table { min-width: 720px; table-layout: fixed; }
+table.timesheet-table { min-width: 1100px; table-layout: fixed; }
 /* The page draws its own empty state below the header. */
 table.timesheet-table tr:has(> .no-data-message) { display: none; }
-table.timesheet-table thead th:nth-child(6),
-table.timesheet-table thead th:nth-child(7) { text-align: right; }
+table.timesheet-table thead th:nth-child(n+9) { text-align: right; }
 .timesheet-table td { vertical-align: top; font-size: 12px; color: var(--modus-wc-color-base-content, #252a2e); }
-.timesheet-table tbody tr { cursor: pointer; }
 /* Each day opens with a grey header row; its date runs across the empty cells to the right. */
-.timesheet-table tbody tr:has([data-day-start]) { cursor: default; }
 .timesheet-table tbody tr:has([data-day-start]) td { vertical-align: middle; padding-top: 8px; padding-bottom: 8px; background: var(--modus-wc-color-base-200, #e9eaf0); border-top: 1px solid #cbced4; border-bottom: 1px solid #cbced4; }
 .timesheet-table tbody tr:has([data-day-start]) td:first-child { overflow: visible; white-space: nowrap; position: relative; z-index: 2; }
 .timesheet-table tbody tr:first-child td { border-top: none; }
 .timesheet-table tbody tr:has([data-live]) td { background: #f0f7fc; }
-.timesheet-table tbody tr:has([data-day-total]) { cursor: default; }
 .timesheet-table tbody tr:has([data-day-total]) td { background: var(--modus-wc-color-base-page, #ffffff); vertical-align: bottom; }
 .timesheet-table tbody tr:has([data-today]) td:first-child { position: relative; }
 .timesheet-table tbody tr:has([data-today]) td:first-child::before {
@@ -317,6 +312,7 @@ modus-wc-button button.modus-wc-btn.attest-pill--done:hover { background: #dcfce
 .timesheet-table .ts-muted { font-size: 11px; color: var(--modus-wc-color-base-content-low-contrast, #6a6e79); }
 .timesheet-table .ts-type { display: flex; justify-content: center; }
 .timesheet-table .ts-time { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+.timesheet-table .ts-map-btn { margin: -4px 0; }
 .timesheet-table .ts-flag { color: #b45309; }
 .timesheet-table .ts-wrap { overflow-wrap: break-word; }
 .timesheet-table .ts-cell-num { text-align: right; font-variant-numeric: tabular-nums; }
