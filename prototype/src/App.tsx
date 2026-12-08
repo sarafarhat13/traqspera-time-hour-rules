@@ -6613,16 +6613,22 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
   const asRow = (row: unknown) => row as TimesheetRow;
   const timesheetColumns = [
     {
-      id: "day", accessor: "dayTitle", header: "", width: "40px",
+      id: "type", accessor: "type", header: "Type", width: "56px",
       cellRenderer: (_: unknown, raw: unknown) => {
         const row = asRow(raw);
+        if (row.kind === "entry") {
+          const el = cellEl("ts-type");
+          el.innerHTML = ENTRY_TYPE_TILE_HTML[row.type];
+          if (row.live) el.setAttribute("data-live", "");
+          if (row.today) el.setAttribute("data-today", "");
+          return el;
+        }
         const wrap = cellEl("ts-day");
         if (row.today) wrap.setAttribute("data-today", "");
         if (row.kind === "total") {
           wrap.setAttribute("data-day-total", "");
           return wrap;
         }
-        if (row.kind !== "day") return wrap;
         wrap.setAttribute("data-day-start", "");
         const titleRow = cellEl("ts-day-head");
         const checkIcon = () => modusEl("modus-wc-icon", { name: "check_circle", variant: "outlined", size: "xs", decorative: "", "custom-class": "ts-attested" });
@@ -6644,17 +6650,6 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
         if (row.dayMeta) titleRow.append(cellEl("ts-muted", row.dayMeta));
         wrap.append(titleRow);
         return wrap;
-      },
-    },
-    {
-      id: "type", accessor: "type", header: "Type", width: "56px",
-      cellRenderer: (_: unknown, raw: unknown) => {
-        const row = asRow(raw);
-        const el = cellEl("ts-type");
-        if (row.kind !== "entry") return el;
-        el.innerHTML = ENTRY_TYPE_TILE_HTML[row.type];
-        if (row.live) el.setAttribute("data-live", "");
-        return el;
       },
     },
     ...(["start", "end"] as const).map(key => ({

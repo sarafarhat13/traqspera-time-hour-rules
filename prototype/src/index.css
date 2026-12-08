@@ -242,8 +242,8 @@ modus-wc-collapse .tq-rest-breaks-collapse .modus-wc-collapse-description {
 table.timesheet-table { min-width: 720px; table-layout: fixed; }
 /* The page draws its own empty state below the header. */
 table.timesheet-table tr:has(> .no-data-message) { display: none; }
-table.timesheet-table thead th:nth-child(7),
-table.timesheet-table thead th:nth-child(8) { text-align: right; }
+table.timesheet-table thead th:nth-child(6),
+table.timesheet-table thead th:nth-child(7) { text-align: right; }
 .timesheet-table td { vertical-align: top; font-size: 12px; color: var(--modus-wc-color-base-content, #252a2e); }
 .timesheet-table tbody tr { cursor: pointer; }
 /* Each day opens with a grey header row; its date runs across the empty cells to the right. */
