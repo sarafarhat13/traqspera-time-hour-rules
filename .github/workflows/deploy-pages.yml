@@ -6,6 +6,7 @@ on:
       - main
       - cursor/modus-form-controls
       - timesheet-redesign
+      - clock-centered-layout
     paths:
       - 'prototype/**'
       - '.github/workflows/deploy-pages.yml'
