@@ -4663,14 +4663,12 @@ const WEEKLY_OT_THRESHOLD = 40;
 const WEEKLY_OT_WARNING_HOURS = 4;
 
 /*
-  One row of the pay-period table. modus-wc-table has no row grouping, so the
-  day is carried on every row and only the first row of a day draws it.
+  One row of the pay-period table. modus-wc-table has no row grouping, so each
+  day is drawn as a "day" header row, then its entries, then a "total" row.
 */
 type TimesheetRow = {
   id: string;
-  // Each day closes with a "total" row that sums its entries.
-  kind: "entry" | "total";
-  dayStart: boolean;
+  kind: "day" | "entry" | "total";
   today: boolean;
   dayTitle: string;
   dayMeta: string;
@@ -6554,7 +6552,7 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
   const timesheetRows: TimesheetRow[] = timesheetDays.flatMap(day => {
     const base = { kind: "entry" as const, closed: !payPeriod.current, today: day.isToday, attest: day.attest, dayTitle: day.title, dayMeta: "" };
     const blank = { jobNum: "—", dept: "—", job: "—", rule: "—", hours: 0, ot: 0, ot2: 0, qty: 0, travel: 0, perDiem: 0 };
-    type DayRow = Omit<TimesheetRow, "id" | "dayStart">;
+    type DayRow = Omit<TimesheetRow, "id">;
     // Today's punches sort by their exact timestamps, so a break started and ended
     // within one minute still sits between the entries around it.
     const byPunchTime = (r: { startedAt?: Date; start: string }) => r.startedAt?.getTime() ?? clockMinutes(r.start) * 60_000;
@@ -6592,11 +6590,12 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
         })).sort((a, b) => clockMinutes(a.start) - clockMinutes(b.start));
     const last = rows[rows.length - 1];
     const dayMeta = rows.length ? `${rows[0].start} – ${last.end ?? "Now"}` : "";
-    const total: Omit<TimesheetRow, "id" | "dayStart"> = {
+    const header: DayRow = { ...base, ...blank, kind: "day", type: "work", live: false, start: "", end: "", job: "", phase: "" };
+    const total: DayRow = {
       ...base, ...blank, kind: "total", type: "work", live: false, start: "", end: "", job: "", phase: "",
       hours: rows.reduce((s, r) => s + r.hours, 0), ot: rows.reduce((s, r) => s + r.ot, 0),
     };
-    return [...rows, total].map((r, i) => ({ ...r, dayMeta, id: `${day.key}-${i}`, dayStart: i === 0 }));
+    return [header, ...rows, total].map((r, i) => ({ ...r, dayMeta, id: `${day.key}-${i}` }));
   });
 
   const [detailRow, setDetailRow] = useState<TimesheetRow | null>(null);
@@ -6614,7 +6613,7 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
   const asRow = (row: unknown) => row as TimesheetRow;
   const timesheetColumns = [
     {
-      id: "day", accessor: "dayTitle", header: "Date", width: "150px",
+      id: "day", accessor: "dayTitle", header: "", width: "40px",
       cellRenderer: (_: unknown, raw: unknown) => {
         const row = asRow(raw);
         const wrap = cellEl("ts-day");
@@ -6623,7 +6622,7 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
           wrap.setAttribute("data-day-total", "");
           return wrap;
         }
-        if (!row.dayStart) return wrap;
+        if (row.kind !== "day") return wrap;
         wrap.setAttribute("data-day-start", "");
         const titleRow = cellEl("ts-day-head");
         const checkIcon = () => modusEl("modus-wc-icon", { name: "check_circle", variant: "outlined", size: "xs", decorative: "", "custom-class": "ts-attested" });
@@ -6642,7 +6641,8 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
           titleRow.append(btn);
         }
         titleRow.append(cellEl("ts-day-title", row.dayTitle));
-        wrap.append(titleRow, cellEl("ts-muted", row.dayMeta));
+        if (row.dayMeta) titleRow.append(cellEl("ts-muted", row.dayMeta));
+        wrap.append(titleRow);
         return wrap;
       },
     },
@@ -6651,7 +6651,7 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
       cellRenderer: (_: unknown, raw: unknown) => {
         const row = asRow(raw);
         const el = cellEl("ts-type");
-        if (row.kind === "total") return el;
+        if (row.kind !== "entry") return el;
         el.innerHTML = ENTRY_TYPE_TILE_HTML[row.type];
         if (row.live) el.setAttribute("data-live", "");
         return el;
@@ -6661,7 +6661,7 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
       id: key, accessor: key, header: key === "start" ? "Start" : "End", width: key === "end" ? "96px" : "72px",
       cellRenderer: (_: unknown, raw: unknown) => {
         const row = asRow(raw);
-        if (row.kind === "total") return cellEl("ts-time");
+        if (row.kind !== "entry") return cellEl("ts-time");
         if (key === "end" && row.live) return modusEl("modus-wc-badge", { color: "primary", variant: "filled", size: "sm", "custom-class": "whitespace-nowrap" }, "In progress");
         const el = cellEl("ts-time", (key === "start" ? row.start : row.end) ?? "—");
         if ((key === "start" ? row.startLoc : row.endLoc)?.flagged) {
@@ -6670,8 +6670,8 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
         return el;
       },
     })),
-    { id: "job", accessor: "job", header: "Job", cellRenderer: (v: unknown) => cellEl("ts-wrap", String(v)) },
-    { id: "phase", accessor: "phase", header: "Phase", cellRenderer: (v: unknown) => cellEl("ts-wrap", String(v)) },
+    { id: "job", accessor: "job", header: "Job", cellRenderer: (_: unknown, raw: unknown) => cellEl("ts-wrap", asRow(raw).kind === "entry" ? asRow(raw).job : "") },
+    { id: "phase", accessor: "phase", header: "Phase", cellRenderer: (_: unknown, raw: unknown) => cellEl("ts-wrap", asRow(raw).kind === "entry" ? asRow(raw).phase : "") },
     {
       id: "hours", accessor: "hours", header: "Hours", width: "60px",
       cellRenderer: (_: unknown, raw: unknown) => {
@@ -6681,6 +6681,7 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
           el.append(cellEl("ts-day-total-label", "Total"), cellEl("ts-strong", row.hours.toFixed(2)));
           return el;
         }
+        if (row.kind === "day") return cellEl("ts-cell-num");
         return cellEl(`ts-cell-num${row.live ? " ts-strong" : ""}`, row.hours > 0 ? row.hours.toFixed(2) : "—");
       },
     },
@@ -6688,6 +6689,7 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
       id: "ot", accessor: "ot", header: "OT", width: "52px",
       cellRenderer: (_: unknown, raw: unknown) => {
         const row = asRow(raw);
+        if (row.kind === "day") return cellEl("ts-cell-num");
         const strong = row.kind === "total" ? " ts-strong" : "";
         return cellEl(`ts-cell-num${strong}`, row.ot > 0 ? row.ot.toFixed(2) : "—");
       },
@@ -6696,7 +6698,7 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
       id: "details", accessor: "id", header: "", width: "40px",
       cellRenderer: (_: unknown, raw: unknown) => {
         const row = asRow(raw);
-        if (row.kind === "total") return cellEl("");
+        if (row.kind !== "entry") return cellEl("");
         const btn = modusEl("modus-wc-button", { shape: "square", color: "tertiary", variant: "borderless", size: "xs", "aria-label": `Details for ${row.type} entry starting ${row.start}` });
         btn.append(modusEl("modus-wc-icon", { name: "chevron_right", variant: "outlined", size: "xs", decorative: "" }));
         return btn;

@@ -246,11 +246,14 @@ table.timesheet-table thead th:nth-child(7),
 table.timesheet-table thead th:nth-child(8) { text-align: right; }
 .timesheet-table td { vertical-align: top; font-size: 12px; color: var(--modus-wc-color-base-content, #252a2e); }
 .timesheet-table tbody tr { cursor: pointer; }
-.timesheet-table tbody tr:has([data-day-start]) td { border-top: 2px solid #cbced4; }
+/* Each day opens with a grey header row; its date runs across the empty cells to the right. */
+.timesheet-table tbody tr:has([data-day-start]) { cursor: default; }
+.timesheet-table tbody tr:has([data-day-start]) td { vertical-align: middle; padding-top: 8px; padding-bottom: 8px; background: var(--modus-wc-color-base-200, #e9eaf0); border-top: 1px solid #cbced4; border-bottom: 1px solid #cbced4; }
+.timesheet-table tbody tr:has([data-day-start]) td:first-child { overflow: visible; white-space: nowrap; position: relative; z-index: 2; }
 .timesheet-table tbody tr:first-child td { border-top: none; }
 .timesheet-table tbody tr:has([data-live]) td { background: #f0f7fc; }
 .timesheet-table tbody tr:has([data-day-total]) { cursor: default; }
-.timesheet-table tbody tr:has([data-day-total]) td { background: var(--modus-wc-color-base-100, #f5f5f8); vertical-align: bottom; }
+.timesheet-table tbody tr:has([data-day-total]) td { background: var(--modus-wc-color-base-page, #ffffff); vertical-align: bottom; }
 .timesheet-table tbody tr:has([data-today]) td:first-child { position: relative; }
 .timesheet-table tbody tr:has([data-today]) td:first-child::before {
   content: ""; position: absolute; left: 0; top: -1px; bottom: 0; width: 4px; z-index: 1;
@@ -260,7 +263,7 @@ table.timesheet-table thead th:nth-child(8) { text-align: right; }
 .timesheet-table .ts-day-total { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; }
 .timesheet-table .ts-day-total-label { font-size: 10px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--modus-wc-color-base-content-low-contrast, #6a6e79); }
 .timesheet-table .ts-day { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
-.timesheet-table .ts-day-head { display: flex; align-items: center; gap: 2px; margin-left: -6px; }
+.timesheet-table .ts-day-head { display: flex; align-items: center; gap: 8px; margin-left: -6px; }
 .timesheet-table .ts-day-head > modus-wc-icon { padding: 0 6px; }
 
 /* Day attestation status: green check when signed, amber dot while pending. */
