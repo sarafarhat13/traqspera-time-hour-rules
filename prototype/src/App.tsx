@@ -6633,7 +6633,7 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
       ["ot2", "OT2", "56px", fmtTsHours],
       ["qty", "Qty", "52px", fmtTsQty],
       ["travel", "Travel", "60px", fmtTsHours],
-      ["perDiem", "Per Diem", "72px", fmtTsPerDiem],
+      ["perDiem", "Per Diem", "96px", fmtTsPerDiem],
     ] as const).map(([key, header, width, fmt]) => ({
       id: key, accessor: key, header, width,
       cellRenderer: (_: unknown, raw: unknown) => {

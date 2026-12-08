@@ -242,6 +242,7 @@ table.timesheet-table { min-width: 1100px; table-layout: fixed; }
 /* The page draws its own empty state below the header. */
 table.timesheet-table tr:has(> .no-data-message) { display: none; }
 table.timesheet-table thead th:nth-child(n+9) { text-align: right; }
+.timesheet-table thead th:last-child, .timesheet-table td:last-child { padding-right: 20px; }
 .timesheet-table td { vertical-align: top; font-size: 12px; color: var(--modus-wc-color-base-content, #252a2e); }
 /* Each day opens with a grey header row; its date runs across the empty cells to the right. */
 .timesheet-table tbody tr:has([data-day-start]) td { vertical-align: middle; padding-top: 8px; padding-bottom: 8px; background: var(--modus-wc-color-base-200, #e9eaf0); border-top: 1px solid #cbced4; border-bottom: 1px solid #cbced4; }
