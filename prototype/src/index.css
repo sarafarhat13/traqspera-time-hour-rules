@@ -302,6 +302,10 @@ modus-wc-dropdown-menu.attest-day-menu modus-wc-menu-item li.modus-wc-menu-item[
 .attest-strip-days { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .attest-strip-days > li { display: block; margin: 0; padding: 0; list-style: none; }
 .attest-strip-days > li::marker { content: none; }
+.attest-strip--mobile { flex-direction: column; align-items: stretch; gap: 12px; padding: 12px 14px; border-radius: 12px; }
+.attest-strip--mobile .attest-strip-days { justify-content: flex-start; }
+.attest-sheet-step { font-size: 12px; color: var(--modus-wc-color-base-content-low-contrast); }
+.attest-sheet-step--overdue { color: var(--modus-wc-color-error); font-weight: 600; }
 modus-wc-button button.modus-wc-btn.attest-pill { height: 28px; min-height: 28px; padding: 0 12px; gap: 4px; border-radius: 9999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
 modus-wc-button button.modus-wc-btn.attest-pill--pending { color: var(--modus-wc-color-base-content); background: color-mix(in srgb, var(--modus-wc-color-warning) 12%, var(--modus-wc-color-base-page)); border-color: var(--modus-wc-color-warning); }
 modus-wc-button button.modus-wc-btn.attest-pill--pending:hover { background: color-mix(in srgb, var(--modus-wc-color-warning) 22%, var(--modus-wc-color-base-page)); }

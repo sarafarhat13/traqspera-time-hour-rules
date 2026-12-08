@@ -4485,14 +4485,6 @@ function MobileTimesheetSection({
   );
 }
 
-// Days awaiting attestation, shared by the desktop panel and the mobile card.
-const ATTESTATION_DAYS = [
-  { label: "Tue", date: 22 },
-  { label: "Wed", date: 23 },
-  { label: "Thu", date: 24 },
-  { label: "Mon", date: 28 },
-];
-
 /*
   An on-duty meal is its own state rather than a flavour of break: the employee
   eats without leaving the job, stays clocked in, and is paid for the time,
@@ -5143,7 +5135,12 @@ function useClockSession() {
   // Attestations live with the session so a day signed on the phone shows as
   // signed on the desktop, and the other way round.
   const [attested, setAttested] = useState<Set<number>>(() => new Set(SEED_ATTESTED_DATES));
-  const attestDay = (date: number) => setAttested(prev => new Set([...prev, date]));
+  // Days signed this visit, so the desktop panel and mobile card show the same progress.
+  const [attestedThisVisit, setAttestedThisVisit] = useState<Set<number>>(() => new Set());
+  const attestDay = (date: number) => {
+    setAttested(prev => new Set([...prev, date]));
+    setAttestedThisVisit(prev => new Set([...prev, date]));
+  };
 
   // Re-acquire whenever the target site changes, mirroring a device refreshing
   // its fix before the punch is recorded.
@@ -5422,7 +5419,7 @@ function useClockSession() {
     locating, offSiteSim, setOffSiteSim, clockedInOffSite,
     site, fix, siteDistance, onSite,
     missingDetails, detailsComplete, detailsPrompt, setDetailsPrompt,
-    attested, attestDay,
+    attested, attestDay, attestedThisVisit,
     fmt, stateColor, stateColorLight, stateColorMid, stateColorStrong, btnLabel,
     breakRemainingFmt,
     handleMainBtn, doClockIn, confirmEndBreak, handleBreak, startOnDutyMeal, switchJobSession,
@@ -5500,8 +5497,11 @@ function MobileSelect({ value, onChange, options, placeholder, invalid }: {
   The desktop attestation dialog is position:fixed and would escape the phone
   frame, so the same questions are asked here in a bottom sheet.
 */
-function MobileAttestationSheet({ day, onClose, onSubmit }: {
+function MobileAttestationSheet({ day, dayLabel, stepLabel, attested = false, onClose, onSubmit }: {
   day: { label: string; date: number };
+  dayLabel?: string;
+  stepLabel?: string;
+  attested?: boolean;
   onClose: () => void;
   onSubmit: () => void;
 }) {
@@ -5511,7 +5511,7 @@ function MobileAttestationSheet({ day, onClose, onSubmit }: {
   const [answers, setAnswers] = useState<AttestationAnswerState>(() =>
     Object.fromEntries(questions.map((q) => [q.id, { answer: null, comment: "" }]))
   );
-  const canSubmit = attestationCanSubmit(questions, answers, mealPenalty);
+  const canSubmit = !attested && attestationCanSubmit(questions, answers, mealPenalty);
 
   const YesNo = ({ value, onSelect }: { value: "yes" | "no" | null; onSelect: (v: "yes" | "no") => void }) => (
     <div className="flex gap-[8px]">
@@ -5564,9 +5564,20 @@ function MobileAttestationSheet({ day, onClose, onSubmit }: {
   return (
     <>
       <p style={{ fontSize: 17, fontWeight: 700, color: "#252a2e", fontFamily: OS, ...OS_FVS }}>Hello Adam!</p>
-      <p style={{ fontSize: 13, color: "#464b52", fontFamily: OS, ...OS_FVS, marginBottom: 14 }}>
-        Attesting for {day.label} 2026/07/{day.date}
+      <p style={{ fontSize: 13, color: "#464b52", fontFamily: OS, ...OS_FVS, marginBottom: stepLabel || attested ? 2 : 14 }}>
+        Attesting for {dayLabel ?? `${day.label}, Jul ${day.date}`}
       </p>
+      {stepLabel && (
+        <p className={`attest-sheet-step${stepLabel.endsWith("Overdue") ? " attest-sheet-step--overdue" : ""}`}
+          style={{ marginBottom: attested ? 2 : 14 }}>
+          {stepLabel}
+        </p>
+      )}
+      {attested && (
+        <div className="mb-[14px] mt-[8px]">
+          <ModusWcBadge color="success" variant="filled" size="sm">Completed</ModusWcBadge>
+        </div>
+      )}
 
       <div className="rounded-[8px] px-[12px] py-[10px] mb-[16px]" style={{ background: "#dcedf9" }}>
         <p style={{ fontSize: 10, fontWeight: 700, color: "#252a2e", fontFamily: OS, ...OS_FVS, marginBottom: 8 }}>TOTAL</p>
@@ -5624,13 +5635,92 @@ function MobileAttestationSheet({ day, onClose, onSubmit }: {
           padding: "13px 0", marginBottom: 10, fontSize: 14, fontWeight: 700, fontFamily: OS,
           cursor: canSubmit ? "pointer" : "not-allowed",
         }}>
-        Submit
+        {attested ? "Already attested" : "Submit"}
       </button>
       <button type="button" onClick={onClose} className="w-full"
         style={{ background: "#ffffff", color: "#0063a3", border: "1px solid #0063a3", borderRadius: 8, padding: "13px 0", fontSize: 14, fontWeight: 700, fontFamily: OS, cursor: "pointer" }}>
-        Cancel
+        {attested ? "Close" : "Cancel"}
       </button>
     </>
+  );
+}
+
+/*
+  The days the attestation strip lists: every unsigned day across pay periods,
+  plus today once there are punches. Days signed this visit stay listed (turned
+  green) so the count reads as progress.
+*/
+function useAttestationStrip(session: ClockSession) {
+  const { workRows, breakRows, mealRows, attested, attestedThisVisit } = session;
+  const now = new Date();
+  const hasTodayPunches = workRows.length > 0 || breakRows.length > 0 || mealRows.length > 0;
+  const todayAttest: AttestDay | null = hasTodayPunches
+    ? { label: now.toLocaleDateString("en-US", { weekday: "short" }), date: now.getDate(), periodId: PAY_PERIODS[0].id, periodShort: shortPeriodLabel(PAY_PERIODS[0].label), closed: false }
+    : null;
+  // Oldest first across every pay period, so overdue days lead.
+  const allAttestDays = [...PERIOD_ATTEST_DAYS, ...(todayAttest ? [todayAttest] : [])];
+  const stripDays = allAttestDays.filter(d => !attested.has(d.date) || attestedThisVisit.has(d.date));
+  const isToday = (d: AttestDay) => !!todayAttest && d.periodId === todayAttest.periodId && d.date === todayAttest.date && d.label === todayAttest.label;
+  return {
+    todayAttest,
+    allAttestDays,
+    stripDays,
+    stripDone: stripDays.filter(d => attested.has(d.date)).length,
+    stripOverdue: stripDays.filter(d => d.closed && !attested.has(d.date)).length,
+    isAttested: (d: AttestDay) => attested.has(d.date),
+    dayLabel: (d: AttestDay) => (isToday(d) ? "Today" : `${d.label}, Jul ${d.date}`),
+    stepLabel: (d: AttestDay) => (d.closed ? `${d.periodShort} pay period${attested.has(d.date) ? "" : " · Overdue"}` : undefined),
+  };
+}
+type AttestationStripState = ReturnType<typeof useAttestationStrip>;
+
+function AttestationStrip({ strip, onSelect, layout = "desktop" }: {
+  strip: AttestationStripState;
+  onSelect: (d: AttestDay) => void;
+  layout?: "desktop" | "mobile";
+}) {
+  const { stripDays, stripDone, stripOverdue, isAttested, dayLabel } = strip;
+  if (stripDays.length === 0) return null;
+  const allDone = stripDone === stripDays.length;
+  const titleId = `attest-strip-title-${layout}`;
+  return (
+    <section aria-labelledby={titleId} className={`attest-strip attest-strip--${layout}`}>
+      <div className="flex min-w-0 items-start gap-[12px]">
+        <ModusWcIcon name={allDone ? "check_circle" : "warning"} variant="outlined" size="sm" decorative
+          customClass={allDone ? "attest-strip-icon attest-strip-icon--done" : "attest-strip-icon"} />
+        <div className="min-w-0">
+          <h2 id={titleId} className="attest-strip-title">
+            Daily attestation
+            <span className="attest-strip-count">{` · ${stripDone} of ${stripDays.length} complete`}</span>
+            {stripOverdue > 0 && <span className="attest-strip-overdue">{` · ${stripOverdue} overdue`}</span>}
+          </h2>
+          <p className="attest-strip-text">
+            {allDone
+              ? `All caught up. ${layout === "mobile" ? "Tap" : "Select"} a date to view its attestation.`
+              : `${layout === "mobile" ? "Tap" : "Select"} a date to complete or view its attestation.`}
+          </p>
+        </div>
+      </div>
+      <ul className="attest-strip-days" aria-label="Days needing attestation">
+        {stripDays.map(d => {
+          const done = isAttested(d);
+          const overdue = !done && d.closed;
+          const label = dayLabel(d);
+          return (
+            <li key={`${d.periodId}-${d.label}-${d.date}`}>
+              {/* Remount on status change: adding the check icon into a live slot breaks React's DOM bookkeeping. */}
+              <ModusWcButton key={done ? "done" : "open"} size={layout === "mobile" ? "sm" : "xs"} variant="outlined" color="tertiary"
+                customClass={`attest-pill attest-pill--${done ? "done" : overdue ? "overdue" : "pending"}`}
+                aria-label={`${done ? "View" : "Complete"} attestation for ${label}${overdue ? " (overdue)" : done ? " (complete)" : ""}`}
+                onButtonClick={() => onSelect(d)}>
+                {done && <ModusWcIcon name="check" variant="outlined" size="xs" decorative />}
+                {label}
+              </ModusWcButton>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
@@ -5676,7 +5766,8 @@ function MobileClockView({ session }: { session: ClockSession }) {
   } = session;
 
   const [showDetailsSheet, setShowDetailsSheet] = useState(false);
-  const [attestDayOpen, setAttestDayOpen] = useState<{ label: string; date: number } | null>(null);
+  const attestStrip = useAttestationStrip(session);
+  const [attestDayOpen, setAttestDayOpen] = useState<AttestDay | null>(null);
   // A rejected punch should land the employee straight on the fields to fill.
   const onMainPress = () => {
     if (clocked === "in") { requestClockOut(); return; }
@@ -5943,43 +6034,8 @@ function MobileClockView({ session }: { session: ClockSession }) {
             {jobDetailsCard}
 
             {/* Daily attestation */}
-            <div className="mt-[12px]" style={{ ...card, overflow: "hidden", borderColor: "#fbad26", background: "#fffbf0" }}>
-              <div className="flex items-center gap-[10px]" style={{ padding: "12px 14px" }}>
-                <div className="flex items-center justify-center shrink-0" style={{ width: 22, height: 22, borderRadius: 999, background: "#fbad26" }}>
-                  <span style={{ fontSize: 12, fontWeight: 700, color: "#ffffff", fontFamily: OS }}>i</span>
-                </div>
-                <p style={{ fontSize: 13, fontWeight: 700, color: "#252a2e", fontFamily: OS, ...OS_FVS, flex: 1 }}>Daily Attestation</p>
-                <span style={{ fontSize: 12, fontWeight: 600, color: "#6a6e79", fontFamily: OS, ...OS_FVS }}>
-                  {ATTESTATION_DAYS.filter(d => attested.has(d.date)).length}/{ATTESTATION_DAYS.length}
-                </span>
-              </div>
-              <div style={{ padding: "0 14px 14px" }}>
-                <p style={{ fontSize: 11, color: "#6a6e79", fontFamily: OS, ...OS_FVS, marginBottom: 10 }}>
-                  Tap a date to complete or view.
-                </p>
-                <div className="flex gap-[8px]">
-                  {ATTESTATION_DAYS.map(({ label, date }) => {
-                    const done = attested.has(date);
-                    return (
-                      <button key={date} type="button" onClick={() => setAttestDayOpen({ label, date })}
-                        className="flex flex-col items-center justify-center flex-1"
-                        style={{
-                          height: 66, cursor: "pointer", borderRadius: 8,
-                          background: done ? "#e8f5e9" : "#ffffff",
-                          border: `1px solid ${done ? "#2e7d32" : "#fbad26"}`,
-                        }}>
-                        <div className="flex items-center justify-center" style={{ width: 18, height: 18, borderRadius: 999, marginBottom: 4, background: done ? "#2e7d32" : "#fbad26" }}>
-                          {done
-                            ? <Check size={10} style={{ color: "#ffffff" }} strokeWidth={3} />
-                            : <X size={10} style={{ color: "#ffffff" }} strokeWidth={3} />}
-                        </div>
-                        <p style={{ fontSize: 10, fontWeight: 700, color: done ? "#2e7d32" : "#c47f00", fontFamily: OS, ...OS_FVS, lineHeight: 1.2 }}>{label}</p>
-                        <p style={{ fontSize: 13, fontWeight: 700, color: done ? "#2e7d32" : "#c47f00", fontFamily: OS, ...OS_FVS, lineHeight: 1.2 }}>{date}</p>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
+            <div className="mt-[12px]">
+              <AttestationStrip strip={attestStrip} onSelect={setAttestDayOpen} layout="mobile" />
             </div>
 
             <MobileTimesheetSection
@@ -6044,9 +6100,16 @@ function MobileClockView({ session }: { session: ClockSession }) {
           {attestDayOpen && (
             <MobileSheet open onClose={() => setAttestDayOpen(null)}>
               <MobileAttestationSheet
+                key={`${attestDayOpen.periodId}-${attestDayOpen.date}`}
                 day={attestDayOpen}
+                dayLabel={attestStrip.dayLabel(attestDayOpen)}
+                stepLabel={attestStrip.stepLabel(attestDayOpen)}
+                attested={attested.has(attestDayOpen.date)}
                 onClose={() => setAttestDayOpen(null)}
-                onSubmit={() => { attestDay(attestDayOpen.date); setAttestDayOpen(null); }}
+                onSubmit={() => {
+                  attestDay(attestDayOpen.date);
+                  setAttestDayOpen(null);
+                }}
               />
             </MobileSheet>
           )}
@@ -6451,21 +6514,12 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
   const hoursToWeeklyOT = WEEKLY_OT_THRESHOLD - weekRegular;
   const weekProgressTone = hoursToWeeklyOT <= 0 ? "over" : hoursToWeeklyOT <= WEEKLY_OT_WARNING_HOURS ? "near" : "ok";
   const [attestingDay, setAttestingDay] = useState<AttestDay | null>(null);
-  const hasTodayPunches = workRows.length > 0 || breakRows.length > 0 || mealRows.length > 0;
-  const todayAttest: AttestDay | null = hasTodayPunches
-    ? { label: now.toLocaleDateString("en-US", { weekday: "short" }), date: now.getDate(), periodId: PAY_PERIODS[0].id, periodShort: shortPeriodLabel(PAY_PERIODS[0].label), closed: false }
-    : null;
-  // Oldest first across every pay period, so Review clears overdue days before current ones.
-  const allAttestDays = [...PERIOD_ATTEST_DAYS, ...(todayAttest ? [todayAttest] : [])];
+  const attestStrip = useAttestationStrip(session);
+  const { todayAttest, allAttestDays } = attestStrip;
   const pendingAttestDays = allAttestDays.filter(d => !attested.has(d.date));
   const pendingInPeriod = (periodId: string) => pendingAttestDays.filter(d => d.periodId === periodId);
   const periodAttestDays = allAttestDays.filter(d => d.periodId === payPeriod.id);
   const periodPendingCount = pendingInPeriod(payPeriod.id).length;
-  // Days signed from this page stay in the strip (turned green) so the count reads as progress.
-  const [attestedHere, setAttestedHere] = useState<Set<number>>(() => new Set());
-  const attestStripDays = allAttestDays.filter(d => !attested.has(d.date) || attestedHere.has(d.date));
-  const attestStripDone = attestStripDays.filter(d => attested.has(d.date)).length;
-  const attestStripOverdue = attestStripDays.filter(d => d.closed && !attested.has(d.date)).length;
   const openAttestDay = (d: AttestDay) => { setAttestingDay(d); setPayPeriodId(d.periodId); };
 
   const timesheetDays = [
@@ -6874,9 +6928,7 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
           days={allAttestDays.map(d => ({ ...d, group: d.closed ? d.periodShort : "Current period" }))}
           isAttested={date => attested.has(date)}
           onChangeDay={d => { const next = allAttestDays.find(x => x.date === d.date); if (next) openAttestDay(next); }}
-          stepLabel={attestingDay.closed
-            ? `${attestingDay.periodShort} pay period${attested.has(attestingDay.date) ? "" : " · Overdue"}`
-            : undefined}
+          stepLabel={attestStrip.stepLabel(attestingDay)}
           onClose={() => {
             if (attestSubmittedRef.current) { attestSubmittedRef.current = false; return; }
             setAttestingDay(null);
@@ -6884,7 +6936,6 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
           onSubmit={() => {
             attestSubmittedRef.current = true;
             attestDay(attestingDay.date);
-            setAttestedHere(prev => new Set(prev).add(attestingDay.date));
             setAttestingDay(null);
           }}
         />
@@ -7124,45 +7175,7 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
         </div>
 
         {/* ── Every day still missing an attestation, across pay periods ── */}
-        {attestStripDays.length > 0 && (
-          <section aria-labelledby="attest-strip-title" className="attest-strip">
-            <div className="flex min-w-0 items-start gap-[12px]">
-              <ModusWcIcon name={attestStripDone === attestStripDays.length ? "check_circle" : "warning"} variant="outlined" size="sm" decorative
-                customClass={attestStripDone === attestStripDays.length ? "attest-strip-icon attest-strip-icon--done" : "attest-strip-icon"} />
-              <div className="min-w-0">
-                <h2 id="attest-strip-title" className="attest-strip-title">
-                  Daily attestation
-                  <span className="attest-strip-count">{` · ${attestStripDone} of ${attestStripDays.length} complete`}</span>
-                  {attestStripOverdue > 0 && <span className="attest-strip-overdue">{` · ${attestStripOverdue} overdue`}</span>}
-                </h2>
-                <p className="attest-strip-text">
-                  {attestStripDone === attestStripDays.length
-                    ? "All caught up. Select a date to view its attestation."
-                    : "Select a date to complete or view its attestation."}
-                </p>
-              </div>
-            </div>
-            <ul className="attest-strip-days" aria-label="Days needing attestation">
-              {attestStripDays.map(d => {
-                const done = attested.has(d.date);
-                const overdue = !done && d.closed;
-                const label = d === todayAttest ? "Today" : `${d.label}, Jul ${d.date}`;
-                return (
-                  <li key={`${d.periodId}-${d.date}`}>
-                    {/* Remount on status change: adding the check icon into a live slot breaks React's DOM bookkeeping. */}
-                    <ModusWcButton key={done ? "done" : "open"} size="xs" variant="outlined" color="tertiary"
-                      customClass={`attest-pill attest-pill--${done ? "done" : overdue ? "overdue" : "pending"}`}
-                      aria-label={`${done ? "View" : "Complete"} attestation for ${label}${overdue ? " (overdue)" : done ? " (complete)" : ""}`}
-                      onButtonClick={() => openAttestDay(d)}>
-                      {done && <ModusWcIcon name="check" variant="outlined" size="xs" decorative />}
-                      {label}
-                    </ModusWcButton>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        )}
+        <AttestationStrip strip={attestStrip} onSelect={openAttestDay} />
 
         {/* ── Pay-period timesheet ── */}
         <div className="min-w-0">

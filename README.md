@@ -143,12 +143,15 @@ Expected: it reads **0 of 7 complete · 3 overdue** and lists every unsigned day
 Expected: **Submit** is refused until the breaks question is answered, at least one enabled rest break is selected when the answer is **No** (when rest break premiums are active), and any required comment is filled. After submitting, that pill turns green with a check and the counter increments; the audit trail records which rest breaks were missed. Once every pill is green the strip reads "All caught up", and after a reload it disappears.
 
 **TC-4.2 — Attesting on mobile**
-1. In **Mobile**, scroll to the **Daily Attestation** card and tap a date.
+1. In **Mobile**, scroll to the **Daily attestation** card.
 
-Expected: a bottom sheet titled **"Hello Adam!"** opens with the shift totals and the same two questions. **Submit** stays greyed out until both questions are answered and the breaks comment is filled.
-2. Complete and submit.
+Expected: the card matches the desktop panel: the same "N of M complete · N overdue" heading and the same date pills (overdue in red, pending in amber, **Today** once there are punches), wrapped under the heading.
+2. Tap a date.
 
-Expected: the date turns green and the counter increments.
+Expected: a bottom sheet titled **"Hello Adam!"** opens reading "Attesting for Wed, Jul 9" (or **Today**), with the pay period and **Overdue** shown in red for closed-period days, then the shift totals and the questions. **Submit** stays greyed out until every question is answered and any required comment is filled.
+3. Complete and submit.
+
+Expected: the pill turns green with a check and the counter increments. Tapping it again shows a **Completed** badge, with **Already attested** disabled and **Close** in place of Cancel.
 
 > Known difference: desktop currently accepts a submission without an answer to the injury question, while mobile requires it. Both mark the question with an asterisk. Treat this as a known inconsistency to be settled rather than a new defect.
 
