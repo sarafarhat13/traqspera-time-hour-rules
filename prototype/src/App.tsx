@@ -4198,10 +4198,10 @@ function AttestationPanel({
 
 // ─── Clock In / Out Page ──────────────────────────────────────────────────────
 const CLOCK_MOCK_ENTRIES = [
-  { date: "Tue, Jul 22", jobNum: "740-EC2", start: "7:02 AM", end: "3:45 PM", dept: "Main Orders", job: "003699 - AEP Carrollton Sub", phase: "5554 - Renewal - Asphalt", payRule: "5b", reg: 8, ot: 0.72, ot2: 0, qty: 0, travel: 1.00, perDiem: 0 },
-  { date: "Wed, Jul 23", jobNum: "740-EC2", start: "6:58 AM", end: "3:32 PM", dept: "Main Orders", job: "003699 - AEP Carrollton Sub", phase: "5554 - Renewal - Asphalt", payRule: "5b", reg: 8, ot: 0.57, ot2: 0, qty: 0, travel: 1.00, perDiem: 0 },
-  { date: "Thu, Jul 24", jobNum: "740-EC2", start: "7:01 AM", end: "4:18 PM", dept: "Main Orders", job: "003699 - AEP Carrollton Sub", phase: "5554 - Renewal - Asphalt", payRule: "5b", reg: 8, ot: 1.28, ot2: 0, qty: 0, travel: 1.00, perDiem: 0 },
-  { date: "Mon, Jul 28", jobNum: "740-EC2", start: "6:55 AM", end: "3:40 PM", dept: "Main Orders", job: "003699 - AEP Carrollton Sub", phase: "5554 - Renewal - Asphalt", payRule: "5b", reg: 8, ot: 0.75, ot2: 0, qty: 0, travel: 1.00, perDiem: 0 },
+  { date: "Tue, Jul 22", jobNum: "740-EC2", start: "7:02 AM", end: "3:45 PM", dept: "Main Orders", job: "003699 - AEP Carrollton Sub", phase: "5554 - Renewal - Asphalt", payRule: "5b", reg: 8, ot: 0.72, ot2: 0, qty: 0, travel: 1.00, perDiem: 0, unionCode: "IBEW 46", wageCode: "REG" },
+  { date: "Wed, Jul 23", jobNum: "740-EC2", start: "6:58 AM", end: "3:32 PM", dept: "Main Orders", job: "003699 - AEP Carrollton Sub", phase: "5554 - Renewal - Asphalt", payRule: "5b", reg: 8, ot: 0.57, ot2: 0, qty: 0, travel: 1.00, perDiem: 0, unionCode: "IBEW 46", wageCode: "REG" },
+  { date: "Thu, Jul 24", jobNum: "740-EC2", start: "7:01 AM", end: "4:18 PM", dept: "Main Orders", job: "003699 - AEP Carrollton Sub", phase: "5554 - Renewal - Asphalt", payRule: "5b", reg: 8, ot: 1.28, ot2: 0, qty: 0, travel: 1.00, perDiem: 0, unionCode: "IBEW 46", wageCode: "REG" },
+  { date: "Mon, Jul 28", jobNum: "740-EC2", start: "6:55 AM", end: "3:40 PM", dept: "Main Orders", job: "003699 - AEP Carrollton Sub", phase: "5554 - Renewal - Asphalt", payRule: "5b", reg: 8, ot: 0.75, ot2: 0, qty: 0, travel: 1.00, perDiem: 0, unionCode: "IBEW 46", wageCode: "REG" },
 ];
 
 type ClockTimesheetEntry = (typeof CLOCK_MOCK_ENTRIES)[number];
@@ -4248,6 +4248,8 @@ type TodayWorkRow = TimesheetBreakMealRow & {
   dept: string;
   job: string;
   phase: string;
+  trade: string;
+  wageCode: string;
 };
 
 const MOBILE_CARD: React.CSSProperties = {
@@ -4684,7 +4686,8 @@ type TimesheetRow = {
   dept: string;
   job: string;
   phase: string;
-  rule: string;
+  unionCode: string;
+  wageCode: string;
   hours: number;
   ot: number;
   ot2: number;
@@ -5187,7 +5190,7 @@ function useClockSession() {
     setWorkRows(prev => [...prev, {
       start: t, end: null, startedAt: resumedAt, endedAt: null,
       startLoc: punchPinFromCurrent(`Clock in · ${t}`),
-      crew, dept, job, phase,
+      crew, dept, job, phase, trade, wageCode,
     }]);
     setTimeline(prev => [
       {
@@ -5211,7 +5214,7 @@ function useClockSession() {
     setWorkRows(prev => [...prev, {
       start: t, end: null, startedAt: punchedAt, endedAt: null,
       startLoc: punchPinFromCurrent(`Clock in · ${t}`),
-      crew, dept, job, phase,
+      crew, dept, job, phase, trade, wageCode,
     }]);
     setTimeline(prev => [{
       time: t,
@@ -5260,7 +5263,7 @@ function useClockSession() {
       {
         start: t, end: null, startedAt: switchedAt, endedAt: null,
         startLoc: { site: newSite, fix: newFix, title: `Clock in · ${t}`, flagged: !newOnSite },
-        crew, dept, job, phase,
+        crew, dept, job, phase, trade, wageCode,
       },
     ]);
 
@@ -6497,7 +6500,7 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
 
   const timesheetRows: TimesheetRow[] = timesheetDays.flatMap(day => {
     const base = { kind: "entry" as const, closed: !payPeriod.current, today: day.isToday, attest: day.attest, dayTitle: day.title, dayMeta: "" };
-    const blank = { jobNum: "—", dept: "—", job: "—", rule: "—", hours: 0, ot: 0, ot2: 0, qty: 0, travel: 0, perDiem: 0 };
+    const blank = { jobNum: "—", dept: "—", job: "—", unionCode: "—", wageCode: "—", hours: 0, ot: 0, ot2: 0, qty: 0, travel: 0, perDiem: 0 };
     type DayRow = Omit<TimesheetRow, "id">;
     // Today's punches sort by their exact timestamps, so a break started and ended
     // within one minute still sits between the entries around it.
@@ -6509,7 +6512,8 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
             row: {
               ...base, ...blank, type: "work" as const, live: wr.end === null,
               start: wr.start, end: wr.end, startLoc: wr.startLoc, endLoc: wr.endLoc,
-              jobNum: wr.crew.split(" - ")[0] || "—", dept: wr.dept, job: wr.job, phase: wr.phase, rule: "5b",
+              jobNum: wr.crew.split(" - ")[0] || "—", dept: wr.dept, job: wr.job, phase: wr.phase,
+              unionCode: wr.trade.split(" - ")[0] || "—", wageCode: wr.wageCode.split(" - ")[0] || "—",
               hours: workRowHours(wr),
             } as DayRow,
           })),
@@ -6531,7 +6535,7 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
       : day.entries.map((e): DayRow => ({
           ...base, type: e.phase === "Break" ? "break" : "work", live: false,
           start: e.start, end: e.end, startLoc: e.clockInLoc, endLoc: e.clockOutLoc,
-          jobNum: e.jobNum, dept: e.dept, job: e.job, phase: e.phase, rule: e.payRule,
+          jobNum: e.jobNum, dept: e.dept, job: e.job, phase: e.phase, unionCode: e.unionCode, wageCode: e.wageCode,
           hours: e.reg, ot: e.ot, ot2: e.ot2, qty: e.qty, travel: e.travel, perDiem: e.perDiem,
         })).sort((a, b) => clockMinutes(a.start) - clockMinutes(b.start));
     const last = rows[rows.length - 1];
@@ -6590,7 +6594,7 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
       },
     },
     ...(["start", "end"] as const).map(key => ({
-      id: key, accessor: key, header: key === "start" ? "Start" : "End", width: key === "end" ? "112px" : "100px",
+      id: key, accessor: key, header: key === "start" ? "Start" : "End", width: key === "end" ? "104px" : "92px",
       cellRenderer: (_: unknown, raw: unknown) => {
         const row = asRow(raw);
         if (row.kind !== "entry") return cellEl("ts-time");
@@ -6616,10 +6620,9 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
     })),
     ...([
       ["jobNum", "Job #", "80px"],
-      ["dept", "Department", "120px"],
-      ["job", "Job", undefined],
+      ["dept", "Department", "108px"],
+      ["job", "Job", "200px"],
       ["phase", "Phase", undefined],
-      ["rule", "Rule", "52px"],
     ] as const).map(([key, header, width]) => ({
       id: key, accessor: key, header, width,
       cellRenderer: (_: unknown, raw: unknown) => {
@@ -6628,12 +6631,12 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
       },
     })),
     ...([
-      ["hours", "Hours", "64px", fmtTsHours],
+      ["hours", "Reg", "64px", fmtTsHours],
       ["ot", "OT", "56px", fmtTsHours],
-      ["ot2", "OT2", "56px", fmtTsHours],
-      ["qty", "Qty", "52px", fmtTsQty],
+      ["ot2", "DT", "56px", fmtTsHours],
+      ["qty", "Quantity", "76px", fmtTsQty],
       ["travel", "Travel", "60px", fmtTsHours],
-      ["perDiem", "Per Diem", "96px", fmtTsPerDiem],
+      ["perDiem", "Per Diem", "84px", fmtTsPerDiem],
     ] as const).map(([key, header, width, fmt]) => ({
       id: key, accessor: key, header, width,
       cellRenderer: (_: unknown, raw: unknown) => {
@@ -6646,6 +6649,16 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
           return el;
         }
         return cellEl(`ts-cell-num${row.live && key === "hours" ? " ts-strong" : ""}`, fmt(row[key]));
+      },
+    })),
+    ...([
+      ["unionCode", "Union Code", "96px"],
+      ["wageCode", "Wage Code", "96px"],
+    ] as const).map(([key, header, width]) => ({
+      id: key, accessor: key, header, width,
+      cellRenderer: (_: unknown, raw: unknown) => {
+        const row = asRow(raw);
+        return cellEl("ts-wrap", row.kind === "entry" ? row[key] : "");
       },
     })),
   ];
