@@ -292,22 +292,23 @@ modus-wc-dropdown-menu.attest-day-menu modus-wc-menu-item li.modus-wc-menu-item[
 
 /* Daily attestation strip: every unsigned day, across pay periods, as a pill. */
 .attest-strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 14px 20px; background: var(--modus-wc-color-base-page, #ffffff); border: 1px solid var(--modus-wc-color-base-200, #e0e1e9); border-radius: 8px; box-shadow: 0 1px 2px rgb(0 0 0 / 0.05); }
-.attest-strip-icon { color: #a16207; margin-top: 2px; }
+.attest-strip-icon { color: var(--modus-wc-color-warning); margin-top: 2px; }
 .attest-strip-icon--done { color: var(--modus-wc-color-success, #1e8a44); }
 .attest-strip-title { font-size: 13px; font-weight: 700; line-height: 18px; color: var(--modus-wc-color-base-content, #252a2e); }
 .attest-strip-count { font-weight: 400; color: var(--modus-wc-color-base-content-low-contrast, #6a6e79); }
-.attest-strip-overdue { font-weight: 600; color: #b91c1c; }
+.attest-strip-overdue { font-weight: 600; color: var(--modus-wc-color-error); }
 .attest-strip-text { margin-top: 2px; font-size: 12px; line-height: 16px; color: var(--modus-wc-color-base-content-low-contrast, #6a6e79); }
 .attest-strip-days { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .attest-strip-days > li { display: block; margin: 0; padding: 0; list-style: none; }
 .attest-strip-days > li::marker { content: none; }
 modus-wc-button button.modus-wc-btn.attest-pill { height: 28px; min-height: 28px; padding: 0 12px; gap: 4px; border-radius: 9999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
-modus-wc-button button.modus-wc-btn.attest-pill--pending { color: #854d0e; background: #fefce8; border-color: #d4a72c; }
-modus-wc-button button.modus-wc-btn.attest-pill--pending:hover { background: #fef9c3; }
-modus-wc-button button.modus-wc-btn.attest-pill--overdue { color: #991b1b; background: #fef2f2; border-color: #f87171; }
-modus-wc-button button.modus-wc-btn.attest-pill--overdue:hover { background: #fee2e2; }
-modus-wc-button button.modus-wc-btn.attest-pill--done { color: #166534; background: #f0fdf4; border-color: #86efac; }
-modus-wc-button button.modus-wc-btn.attest-pill--done:hover { background: #dcfce7; }
+modus-wc-button button.modus-wc-btn.attest-pill--pending { color: var(--modus-wc-color-base-content); background: color-mix(in srgb, var(--modus-wc-color-warning) 12%, var(--modus-wc-color-base-page)); border-color: var(--modus-wc-color-warning); }
+modus-wc-button button.modus-wc-btn.attest-pill--pending:hover { background: color-mix(in srgb, var(--modus-wc-color-warning) 22%, var(--modus-wc-color-base-page)); }
+modus-wc-button button.modus-wc-btn.attest-pill--overdue { color: var(--modus-wc-color-base-content); background: color-mix(in srgb, var(--modus-wc-color-error) 12%, var(--modus-wc-color-base-page)); border-color: var(--modus-wc-color-error); }
+modus-wc-button button.modus-wc-btn.attest-pill--overdue:hover { background: color-mix(in srgb, var(--modus-wc-color-error) 22%, var(--modus-wc-color-base-page)); }
+modus-wc-button button.modus-wc-btn.attest-pill--done { color: var(--modus-wc-color-base-content); background: color-mix(in srgb, var(--modus-wc-color-success) 12%, var(--modus-wc-color-base-page)); border-color: var(--modus-wc-color-success); }
+modus-wc-button button.modus-wc-btn.attest-pill--done:hover { background: color-mix(in srgb, var(--modus-wc-color-success) 22%, var(--modus-wc-color-base-page)); }
+modus-wc-button button.modus-wc-btn.attest-pill--done modus-wc-icon { color: var(--modus-wc-color-success); }
 .pay-period-menu-tag { font-weight: 400; color: var(--modus-wc-color-base-content-low-contrast, #6a6e79); }
 .timesheet-table .ts-muted { font-size: 11px; color: var(--modus-wc-color-base-content-low-contrast, #6a6e79); }
 .timesheet-table .ts-type { display: flex; justify-content: center; }
