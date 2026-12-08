@@ -5666,7 +5666,6 @@ function useAttestationStrip(session: ClockSession) {
     allAttestDays,
     stripDays,
     stripDone: stripDays.filter(d => attested.has(d.date)).length,
-    stripOverdue: stripDays.filter(d => d.closed && !attested.has(d.date)).length,
     isAttested: (d: AttestDay) => attested.has(d.date),
     dayLabel: (d: AttestDay) => (isToday(d) ? "Today" : `${d.label}, Jul ${d.date}`),
     stepLabel: (d: AttestDay) => (d.closed ? `${d.periodShort} pay period${attested.has(d.date) ? "" : " · Overdue"}` : undefined),
@@ -5679,7 +5678,7 @@ function AttestationStrip({ strip, onSelect, layout = "desktop" }: {
   onSelect: (d: AttestDay) => void;
   layout?: "desktop" | "mobile";
 }) {
-  const { stripDays, stripDone, stripOverdue, isAttested, dayLabel } = strip;
+  const { stripDays, stripDone, isAttested, dayLabel } = strip;
   if (stripDays.length === 0) return null;
   const allDone = stripDone === stripDays.length;
   const titleId = `attest-strip-title-${layout}`;
@@ -5692,7 +5691,6 @@ function AttestationStrip({ strip, onSelect, layout = "desktop" }: {
           <h2 id={titleId} className="attest-strip-title">
             Daily attestation
             <span className="attest-strip-count">{` · ${stripDone} of ${stripDays.length} complete`}</span>
-            {stripOverdue > 0 && <span className="attest-strip-overdue">{` · ${stripOverdue} overdue`}</span>}
           </h2>
           <p className="attest-strip-text">
             {allDone

@@ -137,7 +137,7 @@ Expected: in each sheet there is a visible gap between the stacked primary and s
 **TC-4.1 — Attesting on desktop**
 1. On **Clock In and Out**, find the **Daily attestation** strip between the clock and the timesheet.
 
-Expected: it reads **0 of 7 complete · 3 overdue** and lists every unsigned day across pay periods as a pill: Wed Jul 9, Tue Jul 15, and Thu Jul 17 in red (overdue, closed periods), then Tue Jul 22, Wed Jul 23, Thu Jul 24, and Mon Jul 28 in amber.
+Expected: it reads **0 of 7 complete** and lists every unsigned day across pay periods as an orange pill, oldest first: Wed Jul 9, Tue Jul 15, and Thu Jul 17 (overdue, closed periods), then Tue Jul 22, Wed Jul 23, Thu Jul 24, and Mon Jul 28.
 2. Click a date pill, answer the questions, and submit.
 
 Expected: **Submit** is refused until the breaks question is answered, at least one enabled rest break is selected when the answer is **No** (when rest break premiums are active), and any required comment is filled. After submitting, that pill turns green with a check and the counter increments; the audit trail records which rest breaks were missed. Once every pill is green the strip reads "All caught up", and after a reload it disappears.
@@ -145,7 +145,7 @@ Expected: **Submit** is refused until the breaks question is answered, at least 
 **TC-4.2 — Attesting on mobile**
 1. In **Mobile**, scroll to the **Daily attestation** card.
 
-Expected: the card matches the desktop panel: the same "N of M complete · N overdue" heading and the same date pills (overdue in red, pending in amber, **Today** once there are punches), wrapped under the heading.
+Expected: the card matches the desktop panel: the same "N of M complete" heading and the same orange date pills (**Today** appears once there are punches), wrapped under the heading.
 2. Tap a date.
 
 Expected: a bottom sheet titled **"Hello Adam!"** opens reading "Attesting for Wed, Jul 9" (or **Today**), with the pay period and **Overdue** shown in red for closed-period days, then the shift totals and the questions. **Submit** stays greyed out until every question is answered and any required comment is filled.
