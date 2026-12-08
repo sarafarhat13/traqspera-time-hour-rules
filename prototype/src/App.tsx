@@ -5753,7 +5753,7 @@ function MobileClockView({ session }: { session: ClockSession }) {
     showOffSiteModal, setShowOffSiteModal,
     showSiteMap, setShowSiteMap,
     punchMapPin, setPunchMapPin,
-    locating, offSiteSim, setOffSiteSim, clockedInOffSite,
+    clockedInOffSite,
     site, fix, siteDistance, onSite,
     missingDetails, detailsComplete, detailsPrompt,
     attested, attestDay,
@@ -5829,66 +5829,6 @@ function MobileClockView({ session }: { session: ClockSession }) {
                 </div>
               )}
             </button>
-
-            {/* Site — the geofence belongs to the selected job, so it lives here */}
-            {clocked === "out" && (
-              <div style={{
-                padding: "10px 14px 12px",
-                borderTop: "1px solid #eef0f3",
-                background: !site || locating ? "#f7f7f8" : onSite ? "#e8f7ed" : "#fffbeb",
-              }}>
-                <div className="flex items-center gap-[10px]">
-                  {locating && site
-                    ? <LoaderCircle size={17} className="shrink-0 animate-spin" style={{ color: "#6a6e79" }} />
-                    : site && fix ? (
-                      <button type="button" onClick={() => setShowSiteMap(true)}
-                        title="View on map" aria-label={`View ${site.name} on a map`}
-                        className="shrink-0 flex items-center justify-center"
-                        style={{
-                          width: 32, height: 32, padding: 0, borderRadius: 999, cursor: "pointer",
-                          background: "#ffffff", border: `1px solid ${onSite ? "#b7e0c4" : "#f4d6a4"}`,
-                        }}>
-                        <MapPin size={17} style={{ color: onSite ? "#15803d" : "#d97706" }} />
-                      </button>
-                    ) : <MapPin size={17} className="shrink-0" style={{ color: !site ? "#a3a3a3" : onSite ? "#15803d" : "#d97706" }} />}
-                  <div style={{ minWidth: 0 }}>
-                    {!site ? (
-                      <p style={{ fontSize: 12, color: "#6a6e79", fontFamily: OS, ...OS_FVS }}>Select a job to check its site.</p>
-                    ) : locating ? (
-                      <p style={{ fontSize: 12, fontWeight: 700, color: "#464b52", fontFamily: OS, ...OS_FVS }}>Getting your location…</p>
-                    ) : (
-                      <>
-                        <p style={{ fontSize: 12, fontWeight: 700, color: onSite ? "#15803d" : "#92400e", fontFamily: OS, ...OS_FVS }}>
-                          {onSite ? "On site" : `${formatDistance(siteDistance)} away`}
-                        </p>
-                        <p style={{ fontSize: 11, color: onSite ? "#3f7d55" : "#b45309", fontFamily: OS, ...OS_FVS, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                          {onSite
-                            ? `${site.name} · ±${fix?.accuracyMeters} m`
-                            : `${site.name} · outside the ${site.radiusMeters} m radius`}
-                        </p>
-                      </>
-                    )}
-                  </div>
-                </div>
-                {site && (
-                  <div className="mt-[10px] pt-[10px] flex items-center gap-[8px]" style={{ borderTop: "1px dashed #d4d6dd" }}>
-                    <p style={{ fontSize: 11, color: "#6a6e79", fontFamily: OS, ...OS_FVS }}>Simulate:</p>
-                    {([{ label: "On site", value: false }, { label: "Off site", value: true }] as const).map(opt => (
-                      <button key={opt.label} type="button" onClick={() => setOffSiteSim(opt.value)}
-                        aria-pressed={offSiteSim === opt.value}
-                        style={{
-                          fontSize: 11, fontFamily: OS, borderRadius: 999, padding: "3px 10px", cursor: "pointer",
-                          background: offSiteSim === opt.value ? "#0063a3" : "#ffffff",
-                          color: offSiteSim === opt.value ? "#ffffff" : "#464b52",
-                          border: `1px solid ${offSiteSim === opt.value ? "#0063a3" : "#cbced4"}`,
-                        }}>
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            )}
           </div>
   );
   const sheetTitle: React.CSSProperties = { fontSize: 17, fontWeight: 700, color: "#252a2e", fontFamily: OS, ...OS_FVS };
