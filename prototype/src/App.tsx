@@ -4518,7 +4518,7 @@ const CLOCK_CREW_OPTIONS  = ["740 - Adam Hazey's Crew", "Crew B", "Crew C"];
 const CLOCK_DEPT_OPTIONS  = ["3300 - Job Cost", "3400 - Operations", "3500 - Admin"];
 const CLOCK_JOB_OPTIONS   = Object.keys(JOB_SITES);
 const CLOCK_PHASE_OPTIONS = ["5554 - Renewal - Asphalt", "5555 - Phase B", "5556 - Phase C"];
-const CLOCK_TRADE_OPTIONS      = ["Electrician", "Lineman", "Equipment Operator", "Laborer"];
+const CLOCK_UNION_CODE_OPTIONS = ["IBEW 46 - Electrical Workers", "IBEW 77 - Linemen", "IUOE 302 - Operating Engineers", "LiUNA 242 - Laborers"];
 const CLOCK_WAGE_CODE_OPTIONS  = ["REG - Regular", "PW - Prevailing Wage", "SHOP - Shop Rate"];
 const CLOCK_RATE_LEVEL_OPTIONS = ["Apprentice", "Journeyman", "Foreman", "General Foreman"];
 const CLOCK_EQUIPMENT_OPTIONS  = ["T-104 - Bucket Truck", "EX-22 - Mini Excavator", "TR-09 - Trencher"];
@@ -6285,8 +6285,8 @@ function MobileClockView({ session }: { session: ClockSession }) {
             </MobileField>
 
             <div className="grid grid-cols-2 gap-x-[12px]">
-              <MobileField label="Trade">
-                <MobileSelect value={trade} onChange={setTrade} options={CLOCK_TRADE_OPTIONS} placeholder="Select trade" />
+              <MobileField label="Union Code">
+                <MobileSelect value={trade} onChange={setTrade} options={CLOCK_UNION_CODE_OPTIONS} placeholder="Select union code" />
               </MobileField>
               <MobileField label="Wage Code">
                 <MobileSelect value={wageCode} onChange={setWageCode} options={CLOCK_WAGE_CODE_OPTIONS} placeholder="Select wage code" />
@@ -6968,7 +6968,7 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
                       required invalid={(detailsPrompt || switchJobInlineError) && !job} />
                     <ClockJobSelectField label="Phase" value={phase} onChange={setPhase} options={CLOCK_PHASE_OPTIONS}
                       required invalid={(detailsPrompt || switchJobInlineError) && !phase} />
-                    <ClockJobSelectField label="Trade" value={trade} onChange={setTrade} options={CLOCK_TRADE_OPTIONS} />
+                    <ClockJobSelectField label="Union Code" value={trade} onChange={setTrade} options={CLOCK_UNION_CODE_OPTIONS} />
                     <ClockJobSelectField label="Wage Code" value={wageCode} onChange={setWageCode} options={CLOCK_WAGE_CODE_OPTIONS} />
                     <ClockJobSelectField label="Rate Level" value={rateLevel} onChange={setRateLevel} options={CLOCK_RATE_LEVEL_OPTIONS} />
                     <ClockJobSelectField label="Equipment" value={equipment} onChange={setEquipment} options={CLOCK_EQUIPMENT_OPTIONS} />
@@ -7168,7 +7168,7 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
                 <div className="col-span-full"><ReadOnlyJobField label="Phase" value={phase} /></div>
                 <ReadOnlyJobField label="Crew" value={crew} />
                 <ReadOnlyJobField label="Department" value={dept} />
-                {([["Trade", trade], ["Wage Code", wageCode], ["Rate Level", rateLevel], ["Equipment", equipment]] as const)
+                {([["Union Code", trade], ["Wage Code", wageCode], ["Rate Level", rateLevel], ["Equipment", equipment]] as const)
                   .filter(([, value]) => value)
                   .map(([label, value]) => <ReadOnlyJobField key={label} label={label} value={value} />)}
               </div>
