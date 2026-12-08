@@ -59,7 +59,7 @@ Expected: the punch is refused and the timer stays at `00:00:00` / **Not Clocked
 1. Continuing from TC-1.1, choose a value for Crew, Department, Job, and Phase.
 2. Click **CLOCK IN**.
 
-Expected: the alert and all **Required** messages disappear as soon as the last field is set. The punch succeeds, the button becomes **CLOCK OUT**, and the right-hand panel shows **On the Clock** with the job and phase codes.
+Expected: the alert and all **Required** messages disappear as soon as the last field is set. The punch succeeds, the button becomes **CLOCK OUT**, the clock reads **On the Clock**, and a **Current Job** card with the job and phase appears to the right of the clock, which stays centered at the top of the page.
 
 **TC-1.3 — The mobile punch opens the details sheet itself**
 1. Reload the page, go to **Clock In and Out**, and switch to **Mobile**.
@@ -135,12 +135,12 @@ Expected: in each sheet there is a visible gap between the stacked primary and s
 ## 4. Daily attestation
 
 **TC-4.1 — Attesting on desktop**
-1. On **Clock In and Out**, scroll to the **Daily Attestation** panel above the timesheet.
+1. On **Clock In and Out**, find the **Daily attestation** strip between the clock and the timesheet.
 
-Expected: it shows **0/4** with Tue 22, Wed 23, Thu 24, and Mon 28 marked incomplete.
-2. Click a date, answer the questions, and submit.
+Expected: it reads **0 of 7 complete · 3 overdue** and lists every unsigned day across pay periods as a pill: Wed Jul 9, Tue Jul 15, and Thu Jul 17 in red (overdue, closed periods), then Tue Jul 22, Wed Jul 23, Thu Jul 24, and Mon Jul 28 in amber.
+2. Click a date pill, answer the questions, and submit.
 
-Expected: **Submit** is refused until the breaks question is answered, at least one enabled rest break is selected when the answer is **No** (when rest break premiums are active), and any required comment is filled. After submitting, that date turns green and the counter increments; the audit trail records which rest breaks were missed.
+Expected: **Submit** is refused until the breaks question is answered, at least one enabled rest break is selected when the answer is **No** (when rest break premiums are active), and any required comment is filled. After submitting, that pill turns green with a check and the counter increments; the audit trail records which rest breaks were missed. Once every pill is green the strip reads "All caught up", and after a reload it disappears.
 
 **TC-4.2 — Attesting on mobile**
 1. In **Mobile**, scroll to the **Daily Attestation** card and tap a date.

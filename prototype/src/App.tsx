@@ -3932,7 +3932,7 @@ function AttestationModal({ day, onClose, onSubmit, showAuditTrail = false, audi
         </div>
         <div slot="menu">
           {[...dayList.filter(d => !isAttested?.(d.date)), ...dayList.filter(d => isAttested?.(d.date))].map(d => (
-            <ModusWcMenuItem key={d.date} value={String(d.date)} selected={d.date === day.date}
+            <ModusWcMenuItem key={`${d.group}-${d.date}`} value={String(d.date)} selected={d.date === day.date}
               label={dayDateStr(d)} subLabel={d.group}
               onItemSelect={() => {
                 setDayMenuOpen(false);
@@ -6491,7 +6491,6 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
   const now = new Date();
   const [payPeriodId, setPayPeriodId] = useState(PAY_PERIODS[0].id);
   const [payPeriodMenuOpen, setPayPeriodMenuOpen] = useState(false);
-  const [attestAlertOpen, setAttestAlertOpen] = useState(false);
   const payPeriodIndex = Math.max(0, PAY_PERIODS.findIndex(p => p.id === payPeriodId));
   const payPeriod = PAY_PERIODS[payPeriodIndex];
   const mockTimesheetEntries = payPeriod.entries;
@@ -6512,15 +6511,14 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
   // Oldest first across every pay period, so Review clears overdue days before current ones.
   const allAttestDays = [...PERIOD_ATTEST_DAYS, ...(todayAttest ? [todayAttest] : [])];
   const pendingAttestDays = allAttestDays.filter(d => !attested.has(d.date));
-  const overdueAttestCount = pendingAttestDays.filter(d => d.closed).length;
-  const pendingPeriodCount = new Set(pendingAttestDays.map(d => d.periodId)).size;
   const pendingInPeriod = (periodId: string) => pendingAttestDays.filter(d => d.periodId === periodId);
   const periodAttestDays = allAttestDays.filter(d => d.periodId === payPeriod.id);
   const periodPendingCount = pendingInPeriod(payPeriod.id).length;
-  // PAY_PERIODS runs newest first; the banner lists the oldest period first.
-  const pendingPeriods = [...PAY_PERIODS].reverse()
-    .map(p => ({ period: p, days: pendingInPeriod(p.id) }))
-    .filter(g => g.days.length > 0);
+  // Days signed from this page stay in the strip (turned green) so the count reads as progress.
+  const [attestedHere, setAttestedHere] = useState<Set<number>>(() => new Set());
+  const attestStripDays = allAttestDays.filter(d => !attested.has(d.date) || attestedHere.has(d.date));
+  const attestStripDone = attestStripDays.filter(d => attested.has(d.date)).length;
+  const attestStripOverdue = attestStripDays.filter(d => d.closed && !attested.has(d.date)).length;
   const openAttestDay = (d: AttestDay) => { setAttestingDay(d); setPayPeriodId(d.periodId); };
 
   const timesheetDays = [
@@ -6550,19 +6548,8 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
     }] : []),
   ].reverse(); // built oldest → newest; shown most recent first
 
-  // With nothing to scroll, the two cards stretch to the taller one so an empty timesheet does not sit lopsided.
-  const emptyPeriod = timesheetDays.length === 0;
-
-  // Review walks the unsigned days oldest first across every pay period, switching
-  // the table to each day's period; reviewTotal is non-zero only while a review runs.
-  const [reviewTotal, setReviewTotal] = useState(0);
-  // The modal calls onClose straight after onSubmit; that close must not end the review.
+  // The modal calls onClose straight after onSubmit; that close must not reopen anything.
   const attestSubmittedRef = useRef(false);
-  const startAttestationReview = () => {
-    if (!pendingAttestDays.length) return;
-    setReviewTotal(pendingAttestDays.length);
-    openAttestDay(pendingAttestDays[0]);
-  };
 
   const timesheetRows: TimesheetRow[] = timesheetDays.flatMap(day => {
     const base = { kind: "entry" as const, closed: !payPeriod.current, today: day.isToday, attest: day.attest, dayTitle: day.title, dayMeta: "" };
@@ -6928,20 +6915,18 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
           days={allAttestDays.map(d => ({ ...d, group: d.closed ? d.periodShort : "Current period" }))}
           isAttested={date => attested.has(date)}
           onChangeDay={d => { const next = allAttestDays.find(x => x.date === d.date); if (next) openAttestDay(next); }}
-          stepLabel={[
-            reviewTotal ? `Day ${reviewTotal - pendingAttestDays.length + 1} of ${reviewTotal}` : null,
-            attestingDay.closed ? `${attestingDay.periodShort} pay period${attested.has(attestingDay.date) ? "" : " · Overdue"}` : null,
-          ].filter(Boolean).join(" · ") || undefined}
+          stepLabel={attestingDay.closed
+            ? `${attestingDay.periodShort} pay period${attested.has(attestingDay.date) ? "" : " · Overdue"}`
+            : undefined}
           onClose={() => {
             if (attestSubmittedRef.current) { attestSubmittedRef.current = false; return; }
-            setAttestingDay(null); setReviewTotal(0);
+            setAttestingDay(null);
           }}
           onSubmit={() => {
             attestSubmittedRef.current = true;
             attestDay(attestingDay.date);
-            const next = reviewTotal ? pendingAttestDays.find(d => d.date !== attestingDay.date) : undefined;
-            if (next) openAttestDay(next);
-            else { setAttestingDay(null); setReviewTotal(0); }
+            setAttestedHere(prev => new Set(prev).add(attestingDay.date));
+            setAttestingDay(null);
           }}
         />
       )}
@@ -7088,16 +7073,11 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
       {viewMode === "mobile" && <MobileClockView session={session} />}
 
       {viewMode === "desktop" && (
-      <div className={`flex ${emptyPeriod ? "items-stretch" : "items-start"}`} style={{ overflowX: "clip" }}>
-        {/* ── Left panel: clock card, pinned below the top bar while the timesheet scrolls ── */}
-        <div className="flex flex-col shrink-0 sticky py-[24px] pl-[24px]"
-          style={{ width: 404, top: TOP_BAR_H, maxHeight: `calc(100vh - ${TOP_BAR_H}px)` }}>
-          <div className={`flex flex-col min-h-0 ${emptyPeriod ? "flex-1" : ""}`}>
-          <div className="flex flex-col items-center shrink-0">
-          {/* Clock display */}
-          <div className="w-full mb-[12px]" style={MOBILE_CARD}>
-            <ClockDisplay elapsed={elapsed} clocked={clocked} startNote={shiftStartNote} breakTimer={breakTimer} color={stateColor} />
-          </div>
+      <div className="flex flex-col gap-[16px] p-[24px]" style={{ overflowX: "clip" }}>
+        {/* ── Top row: clock centered, current job to its right once clocked in ── */}
+        <div className="clock-top-row">
+          <section aria-label="Clock in and out" className="clock-top-clock flex flex-col items-center px-[20px] pb-[20px]" style={MOBILE_CARD}>
+          <ClockDisplay elapsed={elapsed} clocked={clocked} startNote={shiftStartNote} breakTimer={breakTimer} color={stateColor} />
 
           {/* Off-site clock-in flag */}
           {clocked !== "out" && clockedInOffSite && (
@@ -7161,7 +7141,7 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
 
           {/* Sub-action buttons */}
           {clocked === "in" && (
-            <div className="grid w-full grid-cols-2 gap-[10px] mb-[12px]">
+            <div className="grid w-full grid-cols-2 gap-[10px]">
               {([
                 { label: "Switch Job", icon: <Briefcase size={19} style={{ color: "#464b52" }} />, onPress: beginSwitchJob },
                 { label: "Take Break", icon: <Coffee size={19} style={{ color: "#464b52" }} />, onPress: handleBreak },
@@ -7175,11 +7155,11 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
               ))}
             </div>
           )}
-          </div>
+          </section>
 
           {/* Current job — details are picked in the Clock In modal and locked until Switch Job */}
           {clocked !== "out" && (
-            <div className="flex min-h-0 flex-col" style={{ ...MOBILE_CARD, overflow: "hidden" }}>
+            <section aria-label="Current job" className="clock-top-job flex min-h-0 flex-col" style={{ ...MOBILE_CARD, overflow: "hidden" }}>
               <div className="flex shrink-0 items-center gap-[10px]" style={{ padding: "12px 16px", borderBottom: "1px solid #eef0f3" }}>
                 <div className="flex items-center justify-center shrink-0" style={{ width: 30, height: 30, borderRadius: 8, background: "#e8f2fa" }}>
                   <Briefcase size={16} style={{ color: "#0063a3" }} />
@@ -7195,14 +7175,54 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
                   .filter(([, value]) => value)
                   .map(([label, value]) => <ReadOnlyJobField key={label} label={label} value={value} />)}
               </div>
-            </div>
+            </section>
           )}
-          </div>
         </div>
 
-        {/* ── Middle: pay-period timesheet ── */}
-        <div className={`flex-1 pt-[24px] px-[24px] ${emptyPeriod ? "flex flex-col pb-[24px]" : "pb-[48px]"}`} style={{ minWidth: 0 }}>
-          <div className={`flex w-full flex-col rounded-[8px] overflow-hidden ${emptyPeriod ? "flex-1" : ""}`}
+        {/* ── Every day still missing an attestation, across pay periods ── */}
+        {attestStripDays.length > 0 && (
+          <section aria-labelledby="attest-strip-title" className="attest-strip">
+            <div className="flex min-w-0 items-start gap-[12px]">
+              <ModusWcIcon name={attestStripDone === attestStripDays.length ? "check_circle" : "warning"} variant="outlined" size="sm" decorative
+                customClass={attestStripDone === attestStripDays.length ? "attest-strip-icon attest-strip-icon--done" : "attest-strip-icon"} />
+              <div className="min-w-0">
+                <h2 id="attest-strip-title" className="attest-strip-title">
+                  Daily attestation
+                  <span className="attest-strip-count">{` · ${attestStripDone} of ${attestStripDays.length} complete`}</span>
+                  {attestStripOverdue > 0 && <span className="attest-strip-overdue">{` · ${attestStripOverdue} overdue`}</span>}
+                </h2>
+                <p className="attest-strip-text">
+                  {attestStripDone === attestStripDays.length
+                    ? "All caught up. Select a date to view its attestation."
+                    : "Select a date to complete or view its attestation."}
+                </p>
+              </div>
+            </div>
+            <ul className="attest-strip-days" aria-label="Days needing attestation">
+              {attestStripDays.map(d => {
+                const done = attested.has(d.date);
+                const overdue = !done && d.closed;
+                const label = d === todayAttest ? "Today" : `${d.label}, Jul ${d.date}`;
+                return (
+                  <li key={`${d.periodId}-${d.date}`}>
+                    {/* Remount on status change: adding the check icon into a live slot breaks React's DOM bookkeeping. */}
+                    <ModusWcButton key={done ? "done" : "open"} size="xs" variant="outlined" color="tertiary"
+                      customClass={`attest-pill attest-pill--${done ? "done" : overdue ? "overdue" : "pending"}`}
+                      aria-label={`${done ? "View" : "Complete"} attestation for ${label}${overdue ? " (overdue)" : done ? " (complete)" : ""}`}
+                      onButtonClick={() => openAttestDay(d)}>
+                      {done && <ModusWcIcon name="check" variant="outlined" size="xs" decorative />}
+                      {label}
+                    </ModusWcButton>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        )}
+
+        {/* ── Pay-period timesheet ── */}
+        <div className="min-w-0">
+          <div className="flex w-full flex-col rounded-[8px] overflow-hidden"
             style={{
               background: "var(--modus-wc-color-base-page, #ffffff)",
               border: "1px solid var(--modus-wc-color-base-200, #e0e1e9)",
@@ -7258,67 +7278,8 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
                   onButtonClick={() => setPayPeriodId(PAY_PERIODS[payPeriodIndex - 1].id)}>
                   <ModusWcIcon name="chevron_right" variant="outlined" size="xs" decorative />
                 </ModusWcButton>
-                {pendingPeriods.length > 0 && (
-                  <ModusWcDropdownMenu
-                    buttonAriaLabel={`Missing attestations in ${pendingPeriodCount} pay ${pendingPeriodCount === 1 ? "period" : "periods"}`}
-                    buttonShape="square"
-                    buttonVariant="borderless"
-                    buttonColor="tertiary"
-                    buttonSize="sm"
-                    menuSize="sm"
-                    menuPlacement="bottom-end"
-                    menuOffset={4}
-                    menuStrategy="fixed"
-                    customClass="attest-alert-menu"
-                    menuVisible={attestAlertOpen}
-                    onMenuVisibilityChange={(e) => setAttestAlertOpen(e.detail.isVisible)}>
-                    <div slot="button" className="flex items-center">
-                      <ModusWcIcon name="warning" variant="solid" size="sm" decorative customClass="attest-alert-icon" />
-                    </div>
-                    <div slot="menu">
-                      <div className="attest-alert-header">
-                        <p className="attest-alert-title">Missing attestations</p>
-                        <p className="attest-alert-text">
-                          {`${pendingAttestDays.length} ${pendingAttestDays.length === 1 ? "day needs" : "days need"} attestation across ${pendingPeriodCount} pay ${pendingPeriodCount === 1 ? "period" : "periods"}${overdueAttestCount ? ` · ${overdueAttestCount} overdue` : ""}.`}
-                        </p>
-                      </div>
-                      {pendingPeriods.map(({ period: p, days }) => (
-                        <ModusWcMenuItem key={p.id} size="sm" value={p.id}
-                          label={`${p.label}${p.current ? " (Current)" : ""}`}
-                          subLabel={`${p.current
-                            ? `${days.length} ${days.length === 1 ? "day" : "days"} to attest`
-                            : `${days.length} ${days.length === 1 ? "day" : "days"} overdue`}: ${days.map(d => `${d.label} Jul ${d.date}`).join(", ")}`}
-                          onItemSelect={() => { setAttestAlertOpen(false); openAttestDay(days[0]); }} />
-                      ))}
-                      {pendingPeriodCount > 1 && (
-                        <div className="attest-alert-footer">
-                          <ModusWcButton color="tertiary" variant="outlined" size="xs"
-                            onButtonClick={() => { setAttestAlertOpen(false); startAttestationReview(); }}>
-                            Review all
-                          </ModusWcButton>
-                        </div>
-                      )}
-                    </div>
-                  </ModusWcDropdownMenu>
-                )}
               </div>
             </div>
-            {payPeriod.current && periodPendingCount > 0 && (
-              <div role="status" className="attest-banner">
-                <div className="flex min-w-0 flex-wrap items-baseline gap-x-[8px] gap-y-[2px]">
-                  <span className="attest-banner-title">
-                    {`${periodPendingCount} ${periodPendingCount === 1 ? "day needs" : "days need"} attestation this pay period`}
-                  </span>
-                  <span className="attest-banner-days">
-                    {pendingInPeriod(payPeriod.id).map(d => `${d.label}, Jul ${d.date}`).join(" · ")}
-                  </span>
-                </div>
-                <ModusWcButton color="tertiary" variant="outlined" size="xs"
-                  onButtonClick={() => openAttestDay(pendingInPeriod(payPeriod.id)[0])}>
-                  Review
-                </ModusWcButton>
-              </div>
-            )}
             {/* Stats strip: week toward overtime, then pay-period overtime, travel and attestation */}
             <div className="flex flex-wrap items-center gap-x-[16px] gap-y-[8px] px-[16px] py-[10px]" style={{ background: "#ffffff", borderBottom: "1px solid #e0e1e9" }}>
               <div className="flex min-w-[280px] flex-1 items-center gap-[10px]">
