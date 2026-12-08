@@ -6594,7 +6594,7 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
       },
     },
     ...(["start", "end"] as const).map(key => ({
-      id: key, accessor: key, header: key === "start" ? "Start" : "End", width: key === "end" ? "104px" : "92px",
+      id: key, accessor: key, header: key === "start" ? "Start" : "End", width: key === "end" ? "100px" : "88px",
       cellRenderer: (_: unknown, raw: unknown) => {
         const row = asRow(raw);
         if (row.kind !== "entry") return cellEl("ts-time");
@@ -6619,9 +6619,9 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
       },
     })),
     ...([
-      ["jobNum", "Job #", "80px"],
-      ["dept", "Department", "108px"],
-      ["job", "Job", "200px"],
+      ["jobNum", "Job #", "72px"],
+      ["dept", "Department", "100px"],
+      ["job", "Job", undefined],
       ["phase", "Phase", undefined],
     ] as const).map(([key, header, width]) => ({
       id: key, accessor: key, header, width,
@@ -6631,12 +6631,12 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
       },
     })),
     ...([
-      ["hours", "Reg", "64px", fmtTsHours],
-      ["ot", "OT", "56px", fmtTsHours],
-      ["ot2", "DT", "56px", fmtTsHours],
-      ["qty", "Quantity", "76px", fmtTsQty],
+      ["hours", "Reg", "56px", fmtTsHours],
+      ["ot", "OT", "48px", fmtTsHours],
+      ["ot2", "DT", "48px", fmtTsHours],
+      ["qty", "Quantity", "72px", fmtTsQty],
       ["travel", "Travel", "60px", fmtTsHours],
-      ["perDiem", "Per Diem", "84px", fmtTsPerDiem],
+      ["perDiem", "Per Diem", "76px", fmtTsPerDiem],
     ] as const).map(([key, header, width, fmt]) => ({
       id: key, accessor: key, header, width,
       cellRenderer: (_: unknown, raw: unknown) => {
@@ -6652,8 +6652,8 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
       },
     })),
     ...([
-      ["unionCode", "Union Code", "96px"],
-      ["wageCode", "Wage Code", "96px"],
+      ["unionCode", "Union Code", "92px"],
+      ["wageCode", "Wage Code", "100px"],
     ] as const).map(([key, header, width]) => ({
       id: key, accessor: key, header, width,
       cellRenderer: (_: unknown, raw: unknown) => {

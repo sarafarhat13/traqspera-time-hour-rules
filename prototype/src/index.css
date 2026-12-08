@@ -238,7 +238,7 @@ modus-wc-collapse .tq-rest-breaks-collapse .modus-wc-collapse-description {
 .clock-out-modal .modus-wc-modal-box { width: 92vw; max-width: 440px; }
 
 /* Pay-period table: one modus-wc-table, with days marked by the first row of each day. */
-table.timesheet-table { min-width: 1400px; table-layout: fixed; }
+table.timesheet-table { min-width: 1140px; table-layout: fixed; }
 /* The page draws its own empty state below the header. */
 table.timesheet-table tr:has(> .no-data-message) { display: none; }
 table.timesheet-table thead th:nth-child(n+8):nth-child(-n+13) { text-align: right; }
@@ -286,7 +286,7 @@ modus-wc-dropdown-menu.attest-day-menu modus-wc-menu-item li.modus-wc-menu-item 
 modus-wc-dropdown-menu.attest-day-menu modus-wc-menu-item li.modus-wc-menu-item > *:hover { background: transparent; }
 modus-wc-dropdown-menu.attest-day-menu modus-wc-menu-item li.modus-wc-menu-item[aria-selected="true"] { background: #e8f2fa; }
 /* Clock In and Out: the clock, and the current job beside it once clocked in, are centered as one group. */
-.clock-page { width: 100%; max-width: 1280px; margin: 0 auto; }
+.clock-page { width: 100%; }
 .clock-top-row { display: flex; justify-content: center; align-items: stretch; gap: 16px; }
 .clock-top-clock { flex: 0 1 380px; min-width: 320px; }
 .clock-top-job { flex: 0 1 420px; min-width: 0; }
