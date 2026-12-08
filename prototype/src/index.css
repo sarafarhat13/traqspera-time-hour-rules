@@ -286,15 +286,11 @@ modus-wc-dropdown-menu.attest-day-menu modus-wc-menu-item li.modus-wc-menu-item:
 modus-wc-dropdown-menu.attest-day-menu modus-wc-menu-item li.modus-wc-menu-item > *,
 modus-wc-dropdown-menu.attest-day-menu modus-wc-menu-item li.modus-wc-menu-item > *:hover { background: transparent; }
 modus-wc-dropdown-menu.attest-day-menu modus-wc-menu-item li.modus-wc-menu-item[aria-selected="true"] { background: #e8f2fa; }
-/* Clock In and Out: clock stays centered; the current job fills the column to its right. */
-.clock-top-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 380px) minmax(0, 1fr); align-items: stretch; gap: 16px; }
-.clock-top-clock { grid-column: 2; }
-.clock-top-job { grid-column: 3; width: 100%; max-width: 420px; justify-self: start; }
-@media (max-width: 1100px) {
-  .clock-top-row { grid-template-columns: minmax(320px, 380px) minmax(0, 1fr); justify-content: center; }
-  .clock-top-clock { grid-column: 1; }
-  .clock-top-job { grid-column: 2; }
-}
+/* Clock In and Out: the clock, and the current job beside it once clocked in, are centered as one group. */
+.clock-page { width: 100%; max-width: 1280px; margin: 0 auto; }
+.clock-top-row { display: flex; justify-content: center; align-items: stretch; gap: 16px; }
+.clock-top-clock { flex: 0 1 380px; min-width: 320px; }
+.clock-top-job { flex: 0 1 420px; min-width: 0; }
 
 /* Daily attestation strip: every unsigned day, across pay periods, as a pill. */
 .attest-strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 14px 20px; background: var(--modus-wc-color-base-page, #ffffff); border: 1px solid var(--modus-wc-color-base-200, #e0e1e9); border-radius: 8px; box-shadow: 0 1px 2px rgb(0 0 0 / 0.05); }

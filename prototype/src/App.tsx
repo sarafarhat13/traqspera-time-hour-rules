@@ -7073,7 +7073,7 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
       {viewMode === "mobile" && <MobileClockView session={session} />}
 
       {viewMode === "desktop" && (
-      <div className="flex flex-col gap-[16px] p-[24px]" style={{ overflowX: "clip" }}>
+      <div className="clock-page flex flex-col gap-[16px] p-[24px]" style={{ overflowX: "clip" }}>
         {/* ── Top row: clock centered, current job to its right once clocked in ── */}
         <div className="clock-top-row">
           <section aria-label="Clock in and out" className="clock-top-clock flex flex-col items-center px-[20px] pb-[20px]" style={MOBILE_CARD}>
