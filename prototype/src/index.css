@@ -307,10 +307,10 @@ modus-wc-dropdown-menu.attest-day-menu modus-wc-menu-item li.modus-wc-menu-item[
 .attest-sheet-step { font-size: 12px; color: var(--modus-wc-color-base-content-low-contrast); }
 .attest-sheet-step--overdue { color: var(--modus-wc-color-error); font-weight: 600; }
 modus-wc-button button.modus-wc-btn.attest-pill { height: 28px; min-height: 28px; padding: 0 12px; gap: 4px; border-radius: 9999px; font-size: 12px; font-weight: 600; white-space: nowrap; }
-modus-wc-button button.modus-wc-btn.attest-pill--pending { color: var(--modus-wc-color-base-content); background: color-mix(in srgb, var(--modus-wc-color-warning) 12%, var(--modus-wc-color-base-page)); border-color: var(--modus-wc-color-warning); }
-modus-wc-button button.modus-wc-btn.attest-pill--pending:hover { background: color-mix(in srgb, var(--modus-wc-color-warning) 22%, var(--modus-wc-color-base-page)); }
-modus-wc-button button.modus-wc-btn.attest-pill--overdue { color: var(--modus-wc-color-base-content); background: color-mix(in srgb, var(--modus-wc-color-error) 12%, var(--modus-wc-color-base-page)); border-color: var(--modus-wc-color-error); }
-modus-wc-button button.modus-wc-btn.attest-pill--overdue:hover { background: color-mix(in srgb, var(--modus-wc-color-error) 22%, var(--modus-wc-color-base-page)); }
+modus-wc-button button.modus-wc-btn.attest-pill--pending,
+modus-wc-button button.modus-wc-btn.attest-pill--overdue { color: var(--modus-wc-color-base-content); background: color-mix(in srgb, var(--modus-wc-color-warning) 12%, var(--modus-wc-color-base-page)); border-color: var(--modus-wc-color-warning); }
+modus-wc-button button.modus-wc-btn.attest-pill--pending:hover,
+modus-wc-button button.modus-wc-btn.attest-pill--overdue:hover { background: color-mix(in srgb, var(--modus-wc-color-warning) 22%, var(--modus-wc-color-base-page)); }
 modus-wc-button button.modus-wc-btn.attest-pill--done { color: var(--modus-wc-color-base-content); background: color-mix(in srgb, var(--modus-wc-color-success) 12%, var(--modus-wc-color-base-page)); border-color: var(--modus-wc-color-success); }
 modus-wc-button button.modus-wc-btn.attest-pill--done:hover { background: color-mix(in srgb, var(--modus-wc-color-success) 22%, var(--modus-wc-color-base-page)); }
 modus-wc-button button.modus-wc-btn.attest-pill--done modus-wc-icon { color: var(--modus-wc-color-success); }
