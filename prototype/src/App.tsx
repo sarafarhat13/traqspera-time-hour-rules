@@ -5008,6 +5008,11 @@ function ClockDisplay({ elapsed, clocked, startNote, breakTimer, color }: {
         <div className="size-[8px] rounded-full shrink-0" style={{ background: statusColor }} />
         <p style={{ fontSize: 13, fontWeight: 700, color: statusColor, fontFamily: OS, ...OS_FVS }}>{statusLabel}</p>
       </div>
+      {clocked === "out" && !breakTimer && (
+        <p className="mt-[2px] text-[12px] leading-[16px]" style={{ color: "#6a6e79", fontFamily: OS, ...OS_FVS }}>
+          Click the blue circle to clock in
+        </p>
+      )}
       {startNote && (
         <p className="mt-[2px] text-[11px] leading-[16px]" style={{ color: "#6a6e79", fontFamily: OS, ...OS_FVS, fontVariantNumeric: "tabular-nums" }}>
           {startNote}
