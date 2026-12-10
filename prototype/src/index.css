@@ -291,6 +291,9 @@ modus-wc-dropdown-menu.attest-day-menu modus-wc-menu-item li.modus-wc-menu-item[
 .clock-top-clock { flex: 0 1 380px; min-width: 320px; }
 .clock-top-job { flex: 0 1 420px; min-width: 0; }
 
+/* Job field groups (Clock In modal + Current Job panel): tighten the default 1rem divider margins. */
+.clock-field-groups .modus-wc-divider { margin-top: 0; margin-bottom: 0; }
+
 /* Daily attestation strip: every unsigned day, across pay periods, as a pill. */
 .attest-strip { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 14px 20px; background: var(--modus-wc-color-base-page, #ffffff); border: 1px solid var(--modus-wc-color-base-200, #e0e1e9); border-radius: 8px; box-shadow: 0 1px 2px rgb(0 0 0 / 0.05); }
 .attest-strip-icon { color: var(--modus-wc-color-warning); margin-top: 2px; }

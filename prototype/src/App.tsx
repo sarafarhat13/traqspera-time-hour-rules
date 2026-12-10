@@ -9,6 +9,7 @@ import {
   ModusWcButton,
   ModusWcCheckbox,
   ModusWcCollapse,
+  ModusWcDivider,
   ModusWcDropdownMenu,
   ModusWcIcon,
   ModusWcMenuItem,
@@ -6673,6 +6674,16 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
     />
   );
 
+  const currentJobGroups = ([
+    [["Crew", crew]],
+    [["Department", dept], ["Job", job], ["Phase", phase]],
+    [["Equipment", equipment]],
+    [["Union Code", trade], ["Wage Code", wageCode], ["Rate Level", rateLevel]],
+    [["Travel", travel], ["Quantity", qty], ["Bonus", bonus], ["Per Diem", perDiem ? "Yes" : ""]],
+  ] as [string, string][][])
+    .map((group, i) => i < 2 ? group : group.filter(([, value]) => value))
+    .filter(group => group.length > 0);
+
   const ReadOnlyJobField = ({ label, value }: { label: string; value: string }) => (
     <div>
       <p style={{ fontSize: 11, fontWeight: 600, color: "#6a6e79", fontFamily: OS, ...OS_FVS, marginBottom: 4 }}>{label}</p>
@@ -6909,62 +6920,73 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
                   />
                 </div>
               )}
-              <div key={switchJobEditing ? "switch-job-fields" : "job-fields"} className="grid grid-cols-2 gap-x-[16px] gap-y-[10px]">
-                  <>
-                    <ClockJobSelectField label="Crew" value={crew} onChange={setCrew} options={CLOCK_CREW_OPTIONS}
-                      required invalid={(detailsPrompt || switchJobInlineError) && !crew} />
-                    <ClockJobSelectField label="Department" value={dept} onChange={setDept} options={CLOCK_DEPT_OPTIONS}
-                      required invalid={(detailsPrompt || switchJobInlineError) && !dept} />
-                    <ClockJobSelectField label="Job" value={job} onChange={setJob} options={CLOCK_JOB_OPTIONS}
-                      required invalid={(detailsPrompt || switchJobInlineError) && !job} />
-                    <ClockJobSelectField label="Phase" value={phase} onChange={setPhase} options={CLOCK_PHASE_OPTIONS}
-                      required invalid={(detailsPrompt || switchJobInlineError) && !phase} />
-                    <ClockJobSelectField label="Union Code" value={trade} onChange={setTrade} options={CLOCK_UNION_CODE_OPTIONS} />
-                    <ClockJobSelectField label="Wage Code" value={wageCode} onChange={setWageCode} options={CLOCK_WAGE_CODE_OPTIONS} />
-                    <ClockJobSelectField label="Rate Level" value={rateLevel} onChange={setRateLevel} options={CLOCK_RATE_LEVEL_OPTIONS} />
-                    <ClockJobSelectField label="Equipment" value={equipment} onChange={setEquipment} options={CLOCK_EQUIPMENT_OPTIONS} />
-                  </>
-                <ModusWcNumberInput
-                  label="Travel"
-                  size="sm"
-                  min={0}
-                  step={0.25}
-                  value={travel}
-                  onInputChange={(e) => setTravel(e.target.value)}
-                />
-                <ModusWcNumberInput
-                  label="Quantity"
-                  size="sm"
-                  min={0}
-                  value={qty}
-                  onInputChange={(e) => setQty(e.target.value)}
-                />
-                <ModusWcNumberInput
-                  label="Bonus"
-                  size="sm"
-                  min={0}
-                  step={0.01}
-                  value={bonus}
-                  onInputChange={(e) => setBonus(e.target.value)}
-                />
-                <div style={{ alignSelf: "end", paddingBottom: 6 }}>
-                  <ModusWcCheckbox
-                    aria-label="Per Diem"
-                    label="Per Diem"
-                    size="sm"
-                    value={perDiem}
-                    onInputChange={() => setPerDiem(v => !v)}
-                  />
+              <div key={switchJobEditing ? "switch-job-fields" : "job-fields"} className="clock-field-groups flex flex-col gap-[6px]">
+                <div className="grid grid-cols-2 gap-x-[16px] gap-y-[10px]">
+                  <ClockJobSelectField label="Crew" value={crew} onChange={setCrew} options={CLOCK_CREW_OPTIONS}
+                    required invalid={(detailsPrompt || switchJobInlineError) && !crew} />
                 </div>
-                <div className="col-span-full">
-                  <ModusWcTextInput
-                    label="Comment"
-                    size="sm"
-                    value={comment}
-                    placeholder="Optional note..."
-                    onInputChange={(e) => setComment(e.target.value)}
-                  />
+                <ModusWcDivider />
+                <div className="grid grid-cols-2 gap-x-[16px] gap-y-[10px]">
+                  <ClockJobSelectField label="Department" value={dept} onChange={setDept} options={CLOCK_DEPT_OPTIONS}
+                    required invalid={(detailsPrompt || switchJobInlineError) && !dept} />
+                  <ClockJobSelectField label="Job" value={job} onChange={setJob} options={CLOCK_JOB_OPTIONS}
+                    required invalid={(detailsPrompt || switchJobInlineError) && !job} />
+                  <ClockJobSelectField label="Phase" value={phase} onChange={setPhase} options={CLOCK_PHASE_OPTIONS}
+                    required invalid={(detailsPrompt || switchJobInlineError) && !phase} />
                 </div>
+                <ModusWcDivider />
+                <div className="grid grid-cols-2 gap-x-[16px] gap-y-[10px]">
+                  <ClockJobSelectField label="Equipment" value={equipment} onChange={setEquipment} options={CLOCK_EQUIPMENT_OPTIONS} />
+                </div>
+                <ModusWcDivider />
+                <div className="grid grid-cols-2 gap-x-[16px] gap-y-[10px]">
+                  <ClockJobSelectField label="Union Code" value={trade} onChange={setTrade} options={CLOCK_UNION_CODE_OPTIONS} />
+                  <ClockJobSelectField label="Wage Code" value={wageCode} onChange={setWageCode} options={CLOCK_WAGE_CODE_OPTIONS} />
+                  <ClockJobSelectField label="Rate Level" value={rateLevel} onChange={setRateLevel} options={CLOCK_RATE_LEVEL_OPTIONS} />
+                </div>
+                <ModusWcDivider />
+                <div className="grid grid-cols-2 gap-x-[16px] gap-y-[10px]">
+                  <ModusWcNumberInput
+                    label="Travel"
+                    size="sm"
+                    min={0}
+                    step={0.25}
+                    value={travel}
+                    onInputChange={(e) => setTravel(e.target.value)}
+                  />
+                  <ModusWcNumberInput
+                    label="Quantity"
+                    size="sm"
+                    min={0}
+                    value={qty}
+                    onInputChange={(e) => setQty(e.target.value)}
+                  />
+                  <ModusWcNumberInput
+                    label="Bonus"
+                    size="sm"
+                    min={0}
+                    step={0.01}
+                    value={bonus}
+                    onInputChange={(e) => setBonus(e.target.value)}
+                  />
+                  <div style={{ alignSelf: "end", paddingBottom: 6 }}>
+                    <ModusWcCheckbox
+                      aria-label="Per Diem"
+                      label="Per Diem"
+                      size="sm"
+                      value={perDiem}
+                      onInputChange={() => setPerDiem(v => !v)}
+                    />
+                  </div>
+                </div>
+                <ModusWcDivider />
+                <ModusWcTextInput
+                  label="Comment"
+                  size="sm"
+                  value={comment}
+                  placeholder="Optional note..."
+                  onInputChange={(e) => setComment(e.target.value)}
+                />
               </div>
               </div>
 
@@ -7099,14 +7121,15 @@ function ClockInOutPage({ viewMode = "desktop" }: { viewMode?: "desktop" | "mobi
                 </div>
                 <p style={{ fontSize: 14, fontWeight: 700, color: "#252a2e", fontFamily: OS, ...OS_FVS }}>Current Job</p>
               </div>
-              <div className="grid min-h-0 grid-cols-2 gap-x-[16px] gap-y-[8px] overflow-y-auto px-[16px] py-[12px]">
-                <div className="col-span-full"><ReadOnlyJobField label="Job" value={job} /></div>
-                <div className="col-span-full"><ReadOnlyJobField label="Phase" value={phase} /></div>
-                <ReadOnlyJobField label="Crew" value={crew} />
-                <ReadOnlyJobField label="Department" value={dept} />
-                {([["Union Code", trade], ["Wage Code", wageCode], ["Rate Level", rateLevel], ["Equipment", equipment]] as const)
-                  .filter(([, value]) => value)
-                  .map(([label, value]) => <ReadOnlyJobField key={label} label={label} value={value} />)}
+              <div className="clock-field-groups flex min-h-0 flex-col gap-[4px] overflow-y-auto px-[16px] py-[12px]">
+                {currentJobGroups.map((group, i) => (
+                  <Fragment key={i}>
+                    {i > 0 && <ModusWcDivider />}
+                    <div className="grid grid-cols-2 gap-x-[16px] gap-y-[8px]">
+                      {group.map(([label, value]) => <ReadOnlyJobField key={label} label={label} value={value} />)}
+                    </div>
+                  </Fragment>
+                ))}
               </div>
             </section>
           )}
