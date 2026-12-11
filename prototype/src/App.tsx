@@ -5010,7 +5010,7 @@ function ClockDisplay({ elapsed, clocked, startNote, breakTimer, color }: {
       </div>
       {clocked === "out" && !breakTimer && (
         <p className="mt-[2px] text-[12px] leading-[16px]" style={{ color: "#6a6e79", fontFamily: OS, ...OS_FVS }}>
-          Click the blue circle to clock in
+          Click Clock In to make job selection
         </p>
       )}
       {startNote && (
